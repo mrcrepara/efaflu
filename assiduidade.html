@@ -210,11 +210,11 @@ details.ant summary{cursor:pointer;font-weight:600;padding:4px 0}
   <button class="btn sec hide" id="lkCancel">Cancelar</button>
   <p id="lkErr"></p>
   <a href="#" id="lkEsq" class="small hide" style="color:var(--pri)">Esqueci-me da palavra-passe</a>
-  <div class="small" style="margin-top:14px;opacity:.6">versão 18/11h · jornada 8h</div>
+  <div class="small" style="margin-top:14px;opacity:.6">versão 22/11 · jornada 8h</div>
 </div></div>
 <header>
   <span class="logo"><img src="" data-logo alt="EFAFLU"></span>
-  <h1>Gestão Parque Máquinas <span style="font-size:11px;font-weight:500;opacity:.7;vertical-align:middle" title="Versão da app">v18/11h</span></h1>
+  <h1>Gestão Parque Máquinas <span style="font-size:11px;font-weight:500;opacity:.7;vertical-align:middle" title="Versão da app">v22/11</span></h1>
   <span id="estado">A carregar…</span>
   <a href="index.html">← Parque Máquinas EFAFLU</a>
   <button class="btn sec" style="padding:6px 12px" onclick="bloquear()">🔒 Sair</button>
@@ -249,6 +249,7 @@ details.ant summary{cursor:pointer;font-weight:600;padding:4px 0}
         <div style="min-width:220px"><label>Colaborador</label><select id="fCol"></select></div>
         <div style="flex:0" class="w" id="boxFecho"><button class="btn sec" id="btnFecho" onclick="alternarFecho()">🔒 Fechar mês</button></div>
         <div style="flex:0"><button class="btn wa" onclick="abrirRelatorio()">💬 Relatório</button></div>
+        <div style="flex:0"><button class="btn wa" onclick="abrirRelHE()" title="Relatório só de horas extra e sábados, por semana ou por mês, para enviar à chefia">⏱️ Extra e sábados</button></div>
         <div style="flex:0"><button class="btn sec" onclick="relatorioPDF()">📄 PDF</button></div>
         <div style="flex:0"><button class="btn sec" onclick="fichasAssinar()" title="Uma folha por colaborador com os registos do período, para assinar">🖊️ Fichas p/ assinar</button></div>
         <div style="flex:0"><button class="btn sec" onclick="window.print()">🖨️ Imprimir</button></div>
@@ -2314,6 +2315,93 @@ function fichasAssinar(){
   </style></head><body>${cols.map(folha).join('')}<script>setTimeout(()=>print(),400)<\/script></body></html>`;
   const w=window.open('','_blank');
   if(!w) return aviso('O browser bloqueou a janela das fichas.\nPermite janelas pop-up para esta página e tenta outra vez.');
+  w.document.open(); w.document.write(html); w.document.close();
+}
+/* ---------------- RELATÓRIO DE HORAS EXTRA E SÁBADOS (semana ou mês) ---------------- */
+const segDaSemana = d => { const x=new Date(d+'T12:00'); x.setDate(x.getDate()-((x.getDay()+6)%7)); return dLocal(x); };
+const somaDias = (d,k) => { const x=new Date(d+'T12:00'); x.setDate(x.getDate()+k); return dLocal(x); };
+function periodoHE(){
+  const t=$('heTipo').value, hj=hoje();
+  if(t==='sem'||t==='semAnt'||t==='semEsc'){
+    const base = t==='sem' ? hj : t==='semAnt' ? somaDias(hj,-7) : ($('heDia').value||hj);
+    const de=segDaSemana(base), ate=somaDias(de,6);
+    return {de, ate, nome:'semana de '+dataPT(de).slice(0,5)+' a '+dataPT(ate), curto:'Semana '+dataPT(de).slice(0,5)+'–'+dataPT(ate).slice(0,5)};
+  }
+  const m = t==='mes' ? hj.slice(0,7) : t==='mesAnt' ? (()=>{ const x=new Date(hj.slice(0,7)+'-15T12:00'); x.setMonth(x.getMonth()-1); return dLocal(x).slice(0,7); })() : ($('heMes').value||hj.slice(0,7));
+  const [y,mm]=m.split('-').map(Number), ate=m+'-'+pad(new Date(y,mm,0).getDate());
+  const nm=new Date(m+'-15T12:00').toLocaleDateString('pt-PT',{month:'long',year:'numeric'});
+  return {de:m+'-01', ate, nome:nm, curto:nm.charAt(0).toUpperCase()+nm.slice(1)};
+}
+function dadosHE(P){
+  const fc=$('fCol').value;
+  const rs=regs.filter(r=>(r.tipo==='extra'||r.tipo==='sabado') && r.data>=P.de && r.data<=P.ate && (!fc||r.colId===fc)).sort((a,b)=>a.data.localeCompare(b.data));
+  const L=ordCol().map(c=>{ const m=rs.filter(r=>r.colId===c.id); if(!m.length) return null;
+    const ex=m.filter(r=>r.tipo==='extra'), sb=m.filter(r=>r.tipo==='sabado');
+    return {c, m, ext:ex.reduce((s,r)=>s+(r.horas||0),0), sab:sb.length, sabH:sb.reduce((s,r)=>s+(r.horas||0),0)}; }).filter(Boolean)
+    .sort((a,b)=>(b.ext+b.sabH)-(a.ext+a.sabH));
+  return {rs, L, ext:L.reduce((s,l)=>s+l.ext,0), sab:L.reduce((s,l)=>s+l.sab,0), sabH:L.reduce((s,l)=>s+l.sabH,0)};
+}
+const diaCurto = d => { const t=new Date(d+'T12:00').toLocaleDateString('pt-PT',{weekday:'short'}).replace('.',''); return t+' '+dataPT(d).slice(0,5); };
+function textoHE(){
+  const P=periodoHE(), D=dadosHE(P), det=$('heDet').checked;
+  let t=`⏱️ *Horas extra e sábados – ${P.nome}*\nParque de Máquinas EFAFLU\n\n`;
+  if(!D.L.length) return t+'Não houve horas extra nem sábados neste período.\n\n'+assinatura();
+  t+=`*Total:* ${hm(D.ext+D.sabH)}\n• Horas extra: ${hm(D.ext)}\n• Sábados: ${D.sab} (${hm(D.sabH)})\n• Pessoas: ${D.L.length}\n\n`;
+  D.L.forEach(l=>{
+    t+=`👤 *${l.c.nome}* – ${hm(l.ext+l.sabH)}`+(l.ext&&l.sab?` (${hm(l.ext)} extra + ${l.sab} sáb. ${hm(l.sabH)})`:l.sab?` (${l.sab} sáb.)`:'')+'\n';
+    if(det) l.m.forEach(r=>{ t+=`   • ${diaCurto(r.data)}: ${r.tipo==='sabado'?'trabalhou':'extra'} ${hm(r.horas||0)}${perTxt(r)?' ('+perTxt(r)+')':''}${r.obs?' – '+r.obs:''}\n`; });
+  });
+  return t+'\n'+assinatura();
+}
+function abrirRelHE(){
+  abrirPainel('⏱️ Horas extra e sábados', `
+    <div class="row" style="margin-bottom:8px">
+      <div><label>Período</label><select id="heTipo">
+        <option value="sem">Esta semana</option><option value="semAnt">Semana passada</option><option value="semEsc">Escolher semana…</option>
+        <option value="mes">Este mês</option><option value="mesAnt">Mês passado</option><option value="mesEsc">Escolher mês…</option></select></div>
+      <div id="heBoxDia" class="hide"><label>Um dia dessa semana</label><input type="date" id="heDia"></div>
+      <div id="heBoxMes" class="hide"><label>Mês</label><input type="month" id="heMes"></div>
+      <div style="flex:0;white-space:nowrap;align-self:flex-end;padding-bottom:8px"><label style="display:inline-flex;gap:6px;align-items:center;font-weight:500"><input type="checkbox" id="heDet" checked style="width:auto"> Mostrar dia a dia</label></div>
+    </div>
+    ${$('fCol').value?`<p class="small" style="margin:0 0 6px">Só de <b>${esc(nomeCol($('fCol').value).nome)}</b> (filtro do Resumo).</p>`:''}
+    <textarea id="pnTxt" style="min-height:260px"></textarea>
+    <p class="small" style="margin:6px 0 0">Podes alterar o texto antes de enviar.</p>
+    <div class="acoes" style="justify-content:flex-end">
+      <button class="btn sec" onclick="copiarTexto($('pnTxt').value).then(()=>{this.textContent='✅ Copiado'})">📋 Copiar</button>
+      <button class="btn sec" onclick="pdfHE()">📄 PDF</button>
+      <button class="btn wa" onclick="abrirWa($('pnTxt').value,'')">💬 Enviar por WhatsApp</button></div>`);
+  const upd=()=>{ $('heBoxDia').classList.toggle('hide',$('heTipo').value!=='semEsc'); $('heBoxMes').classList.toggle('hide',$('heTipo').value!=='mesEsc'); $('pnTxt').value=textoHE(); };
+  ['heTipo','heDia','heMes','heDet'].forEach(id=>$(id).addEventListener('change',upd));
+  $('heDia').value=hoje(); $('heMes').value=hoje().slice(0,7);
+  upd();
+}
+function pdfHE(){
+  const P=periodoHE(), D=dadosHE(P), agora=new Date();
+  const k=(t,v)=>`<div class="k"><span>${t}</span><b>${v}</b></div>`;
+  const html=`<!DOCTYPE html><html lang="pt-PT"><head><meta charset="UTF-8"><title>Horas extra e sábados – ${esc(P.curto)}</title><style>
+    @page{size:A4;margin:14mm}body{font:11px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;color:#1d2433;margin:0}
+    header{display:flex;gap:12px;align-items:center;border-bottom:3px solid #b82d36;padding-bottom:8px;margin-bottom:12px}header img{height:34px}
+    h1{font-size:16px;margin:0}.sub{color:#6b7385}h2{font-size:12px;margin:14px 0 6px}
+    .ks{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.k{border:1px solid #e2e6ee;border-radius:6px;padding:6px 8px;display:grid}.k span{font-size:9px;color:#6b7385;text-transform:uppercase}.k b{font-size:15px}
+    table{width:100%;border-collapse:collapse}th,td{border-bottom:1px solid #e2e6ee;padding:4px 5px;text-align:left;vertical-align:top}th{font-size:9px;color:#6b7385;border-bottom:2px solid #ccc;text-transform:uppercase}
+    td.n,th.n{text-align:right}tr{break-inside:avoid}tr.tot td{font-weight:700;border-top:2px solid #ccc}
+    .ass{display:flex;gap:40px;margin-top:36px}.ass div{flex:1;border-top:1px solid #999;padding-top:4px;color:#6b7385;font-size:10px}
+    footer{margin-top:14px;color:#6b7385;font-size:9px}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  </style></head><body>
+  <header><img src="${LOGO}"><div><h1>Horas extra e sábados – ${esc(P.curto)}</h1><div class="sub">Parque de Máquinas EFAFLU · ${dataPT(P.de)} a ${dataPT(P.ate)}</div></div></header>
+  <div class="ks">${k('Total',hm(D.ext+D.sabH))}${k('Horas extra',hm(D.ext))}${k('Sábados',D.sab+' ('+hm(D.sabH)+')')}${k('Pessoas',D.L.length)}</div>
+  <h2>Por colaborador</h2>
+  ${D.L.length?`<table><thead><tr><th>Nº</th><th>Nome</th><th class="n">Horas extra</th><th class="n">Sábados</th><th class="n">Horas sábado</th><th class="n">Total</th></tr></thead><tbody>
+    ${D.L.map(l=>`<tr><td>${esc(l.c.num)}</td><td>${esc(l.c.nome)}</td><td class="n">${l.ext?hm(l.ext):'–'}</td><td class="n">${l.sab||'–'}</td><td class="n">${l.sabH?hm(l.sabH):'–'}</td><td class="n"><b>${hm(l.ext+l.sabH)}</b></td></tr>`).join('')}
+    <tr class="tot"><td></td><td>Total</td><td class="n">${hm(D.ext)}</td><td class="n">${D.sab}</td><td class="n">${hm(D.sabH)}</td><td class="n">${hm(D.ext+D.sabH)}</td></tr></tbody></table>
+  <h2>Detalhe</h2><table><thead><tr><th>Data</th><th>Colaborador</th><th>Tipo</th><th>Horário</th><th class="n">Horas</th><th>Observações</th></tr></thead><tbody>
+    ${D.rs.map(r=>`<tr><td>${esc(diaCurto(r.data))}</td><td>${esc(nomeCol(r.colId).nome)}</td><td>${r.tipo==='sabado'?'Sábado':'Horas extra'}</td><td>${esc(perTxt(r))}</td><td class="n">${hm(r.horas||0)}</td><td>${esc(r.obs||'')}</td></tr>`).join('')}</tbody></table>`
+  :'<p>Não houve horas extra nem sábados neste período.</p>'}
+  <div class="ass"><div>Team Leader</div><div>Visto da chefia</div><div>Data</div></div>
+  <footer>Gerado a ${dataPT(dLocal(agora))} às ${horaLocal(agora)} · Assiduidade EFAFLU</footer>
+  <script>setTimeout(()=>print(),400)<\/script></body></html>`;
+  const w=window.open('','_blank');
+  if(!w) return aviso('O browser bloqueou a janela do relatório.\nPermite janelas pop-up para esta página e tenta outra vez.');
   w.document.open(); w.document.write(html); w.document.close();
 }
 function abrirRelatorio(){ painelTexto('💬 Relatório para enviar', textoRelatorio()); }
