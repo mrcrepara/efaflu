@@ -210,11 +210,11 @@ details.ant summary{cursor:pointer;font-weight:600;padding:4px 0}
   <button class="btn sec hide" id="lkCancel">Cancelar</button>
   <p id="lkErr"></p>
   <a href="#" id="lkEsq" class="small hide" style="color:var(--pri)">Esqueci-me da palavra-passe</a>
-  <div class="small" style="margin-top:14px;opacity:.6">versão 22/11 · jornada 8h</div>
+  <div class="small" style="margin-top:14px;opacity:.6">versão 22/11b · jornada 8h</div>
 </div></div>
 <header>
   <span class="logo"><img src="" data-logo alt="EFAFLU"></span>
-  <h1>Gestão Parque Máquinas <span style="font-size:11px;font-weight:500;opacity:.7;vertical-align:middle" title="Versão da app">v22/11</span></h1>
+  <h1>Gestão Parque Máquinas <span style="font-size:11px;font-weight:500;opacity:.7;vertical-align:middle" title="Versão da app">v22/11b</span></h1>
   <span id="estado">A carregar…</span>
   <a href="index.html">← Parque Máquinas EFAFLU</a>
   <button class="btn sec" style="padding:6px 12px" onclick="bloquear()">🔒 Sair</button>
@@ -2333,7 +2333,7 @@ function periodoHE(){
   return {de:m+'-01', ate, nome:nm, curto:nm.charAt(0).toUpperCase()+nm.slice(1)};
 }
 function dadosHE(P){
-  const fc=$('fCol').value;
+  const fc=$('heCol').value;
   const rs=regs.filter(r=>(r.tipo==='extra'||r.tipo==='sabado') && r.data>=P.de && r.data<=P.ate && (!fc||r.colId===fc)).sort((a,b)=>a.data.localeCompare(b.data));
   const L=ordCol().map(c=>{ const m=rs.filter(r=>r.colId===c.id); if(!m.length) return null;
     const ex=m.filter(r=>r.tipo==='extra'), sb=m.filter(r=>r.tipo==='sabado');
@@ -2344,9 +2344,10 @@ function dadosHE(P){
 const diaCurto = d => { const t=new Date(d+'T12:00').toLocaleDateString('pt-PT',{weekday:'short'}).replace('.',''); return t+' '+dataPT(d).slice(0,5); };
 function textoHE(){
   const P=periodoHE(), D=dadosHE(P), det=$('heDet').checked;
-  let t=`⏱️ *Horas extra e sábados – ${P.nome}*\nParque de Máquinas EFAFLU\n\n`;
+  const um=$('heCol').value ? nomeCol($('heCol').value).nome : '';
+  let t=`⏱️ *Horas extra e sábados – ${P.nome}*\nParque de Máquinas EFAFLU${um?' · '+um:''}\n\n`;
   if(!D.L.length) return t+'Não houve horas extra nem sábados neste período.\n\n'+assinatura();
-  t+=`*Total:* ${hm(D.ext+D.sabH)}\n• Horas extra: ${hm(D.ext)}\n• Sábados: ${D.sab} (${hm(D.sabH)})\n• Pessoas: ${D.L.length}\n\n`;
+  t+=`*Total:* ${hm(D.ext+D.sabH)}\n• Horas extra: ${hm(D.ext)}\n• Sábados: ${D.sab} (${hm(D.sabH)})\n${um?'':'• Pessoas: '+D.L.length+'\n'}\n`;
   D.L.forEach(l=>{
     t+=`👤 *${l.c.nome}* – ${hm(l.ext+l.sabH)}`+(l.ext&&l.sab?` (${hm(l.ext)} extra + ${l.sab} sáb. ${hm(l.sabH)})`:l.sab?` (${l.sab} sáb.)`:'')+'\n';
     if(det) l.m.forEach(r=>{ t+=`   • ${diaCurto(r.data)}: ${r.tipo==='sabado'?'trabalhou':'extra'} ${hm(r.horas||0)}${perTxt(r)?' ('+perTxt(r)+')':''}${r.obs?' – '+r.obs:''}\n`; });
@@ -2361,9 +2362,9 @@ function abrirRelHE(){
         <option value="mes">Este mês</option><option value="mesAnt">Mês passado</option><option value="mesEsc">Escolher mês…</option></select></div>
       <div id="heBoxDia" class="hide"><label>Um dia dessa semana</label><input type="date" id="heDia"></div>
       <div id="heBoxMes" class="hide"><label>Mês</label><input type="month" id="heMes"></div>
+      <div style="min-width:200px"><label>Colaborador</label><select id="heCol"><option value="">Todos</option>${ordCol().filter(c=>c.ativo!==false||c.id===$('fCol').value).map(c=>`<option value="${c.id}"${c.id===$('fCol').value?' selected':''}>${esc(c.num)} – ${esc(c.nome)}</option>`).join('')}</select></div>
       <div style="flex:0;white-space:nowrap;align-self:flex-end;padding-bottom:8px"><label style="display:inline-flex;gap:6px;align-items:center;font-weight:500"><input type="checkbox" id="heDet" checked style="width:auto"> Mostrar dia a dia</label></div>
     </div>
-    ${$('fCol').value?`<p class="small" style="margin:0 0 6px">Só de <b>${esc(nomeCol($('fCol').value).nome)}</b> (filtro do Resumo).</p>`:''}
     <textarea id="pnTxt" style="min-height:260px"></textarea>
     <p class="small" style="margin:6px 0 0">Podes alterar o texto antes de enviar.</p>
     <div class="acoes" style="justify-content:flex-end">
@@ -2371,7 +2372,7 @@ function abrirRelHE(){
       <button class="btn sec" onclick="pdfHE()">📄 PDF</button>
       <button class="btn wa" onclick="abrirWa($('pnTxt').value,'')">💬 Enviar por WhatsApp</button></div>`);
   const upd=()=>{ $('heBoxDia').classList.toggle('hide',$('heTipo').value!=='semEsc'); $('heBoxMes').classList.toggle('hide',$('heTipo').value!=='mesEsc'); $('pnTxt').value=textoHE(); };
-  ['heTipo','heDia','heMes','heDet'].forEach(id=>$(id).addEventListener('change',upd));
+  ['heTipo','heDia','heMes','heDet','heCol'].forEach(id=>$(id).addEventListener('change',upd));
   $('heDia').value=hoje(); $('heMes').value=hoje().slice(0,7);
   upd();
 }
@@ -2388,7 +2389,7 @@ function pdfHE(){
     .ass{display:flex;gap:40px;margin-top:36px}.ass div{flex:1;border-top:1px solid #999;padding-top:4px;color:#6b7385;font-size:10px}
     footer{margin-top:14px;color:#6b7385;font-size:9px}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}
   </style></head><body>
-  <header><img src="${LOGO}"><div><h1>Horas extra e sábados – ${esc(P.curto)}</h1><div class="sub">Parque de Máquinas EFAFLU · ${dataPT(P.de)} a ${dataPT(P.ate)}</div></div></header>
+  <header><img src="${LOGO}"><div><h1>Horas extra e sábados – ${esc(P.curto)}</h1><div class="sub">Parque de Máquinas EFAFLU · ${dataPT(P.de)} a ${dataPT(P.ate)}${$('heCol').value?' · '+esc(nomeCol($('heCol').value).nome):''}</div></div></header>
   <div class="ks">${k('Total',hm(D.ext+D.sabH))}${k('Horas extra',hm(D.ext))}${k('Sábados',D.sab+' ('+hm(D.sabH)+')')}${k('Pessoas',D.L.length)}</div>
   <h2>Por colaborador</h2>
   ${D.L.length?`<table><thead><tr><th>Nº</th><th>Nome</th><th class="n">Horas extra</th><th class="n">Sábados</th><th class="n">Horas sábado</th><th class="n">Total</th></tr></thead><tbody>
