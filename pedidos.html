@@ -215,7 +215,7 @@
 <section data-panel="corte" id="corte" style="display:grid;gap:16px" hidden>
   <div class="card">
     <div class="card-h">
-      <div><h2>🔩 Ferramentas de corte</h2><p class="small muted" style="margin:4px 0 0">Brocas, machos, fresas, pastilhas e acessórios do ficheiro de ferramentas (stock). Escolhe a quantidade e carrega em ➕ para juntar à lista de pedidos.</p></div>
+      <div><h2>🔩 Ferramentas de corte</h2><p class="small muted" style="margin:4px 0 0">Brocas, machos, fresas, pastilhas, mandris e acessórios. Escolhe a lista, a quantidade e carrega em ➕ para juntar à lista de pedidos.</p></div>
       <span class="cat-count" id="ct-count"></span>
     </div>
     <div class="tools" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
@@ -223,15 +223,20 @@
       <select id="ct-maq" aria-label="Máquina" style="width:auto"><option value="">Todas as máquinas</option></select>
       <label class="small" style="display:inline-flex;gap:6px;align-items:center;white-space:nowrap"><input type="checkbox" id="ct-baixo" style="width:auto"> Só abaixo do mínimo</label>
     </div>
+    <div class="chips" role="group" aria-label="Lista" id="ct-fontes" style="margin-bottom:2px">
+      <button class="chip" data-f="stock" aria-pressed="true">🏭 Stock AKIRA</button>
+      <button class="chip" data-f="picking" aria-pressed="false">🧰 Picking Maquinação</button>
+    </div>
+    <p class="small muted" id="ct-fonteInfo" style="margin:0"></p>
     <div class="chips" role="group" aria-label="Tipo" id="ct-chips"></div>
     <div id="ct-falta" class="no-print"></div>
     <div class="tbox">
       <table>
-        <thead><tr><th>Ferramenta</th><th class="hide-sm">Máquina</th><th class="hide-sm">Referência</th><th class="r">Stock</th><th class="r hide-sm">Mín.</th><th class="r">Qtd.</th><th></th></tr></thead>
+        <thead><tr><th>Ferramenta</th><th class="hide-sm" id="ct-thMaq">Máquina</th><th class="hide-sm">Referência</th><th class="r">Stock</th><th class="r hide-sm" id="ct-thMin">Mín.</th><th class="r">Qtd.</th><th></th></tr></thead>
         <tbody id="ct-tbl"></tbody>
       </table>
     </div>
-    <p class="small muted" style="margin:0">A quantidade sugerida repõe o stock até ao mínimo, arredondada à caixa. Os artigos marcados "não encomendar" aparecem a cinzento. Os dados vêm do Stock: para acrescentar ou alterar ferramentas, usa a página do Stock.</p>
+    <p class="small muted" style="margin:0">A quantidade sugerida repõe o stock até ao mínimo (no Picking, até ao máximo), arredondada à caixa. Os artigos marcados "não encomendar" aparecem a cinzento. Stock AKIRA: para alterar ferramentas usa a página do Stock. Picking Maquinação: para atualizar, envia o Excel novo ao Claude para refazer o ficheiro <b>picking-maquinacao.js</b>.</p>
   </div>
 </section>
 
@@ -337,6 +342,7 @@
 </div>
 
 <script src="catalogo-ferramentas.js"></script>
+<script src="picking-maquinacao.js"></script>
 <script>
 (function(){
 const FIREBASE_CONFIG={
@@ -420,7 +426,7 @@ document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>show
 window.addEventListener("hashchange",()=>{const h=location.hash.slice(1);if(["compras","afiar","catalogo","corte"].includes(h)&&h!==S.tab)showTab(h);});
 function badges(){
   const nc=S.compras.filter(x=>x.estado==="pedido").length, na=S.afiar.filter(atrasada).length;
-  const nf2=S.artigos.filter(a=>!a.nao_encomendar&&abaixoMin(a)).length; if($("b-corte")){$("b-corte").textContent=nf2;$("b-corte").hidden=!nf2;}
+  const nf2=S.artigos.concat(PICK).filter(a=>!a.nao_encomendar&&abaixoMin(a)).length; if($("b-corte")){$("b-corte").textContent=nf2;$("b-corte").hidden=!nf2;}
   $("b-compras").textContent=nc;$("b-compras").hidden=!nc;$("b-afiar").textContent=na;$("b-afiar").hidden=!na;
 }
 
@@ -586,33 +592,42 @@ async function pedirCat(x,qtd,btn){
 $("cat-q").addEventListener("input",renderCat);
 
 /* ================= FERRAMENTAS DE CORTE (vêm do stock_artigos) ================= */
-let ctTipo="";
+let ctTipo="", ctFonte="stock";
+const PICK=(window.PICKING_MAQ||[]).map(x=>({...x,_pick:true}));
+const listaCt=()=>ctFonte==="picking"?PICK:S.artigos;
+document.querySelectorAll("#ct-fontes .chip").forEach(b=>b.onclick=()=>{ctFonte=b.dataset.f;ctTipo="";$("ct-chips").dataset.k="";
+  document.querySelectorAll("#ct-fontes .chip").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));renderCorte();});
 const stockArt=a=>a.stock==null?(a.stock_inicial==null?null:Number(a.stock_inicial)):Number(a.stock);
 const abaixoMin=a=>{const st=stockArt(a),mn=Number(a.minimo)||0;return mn>0&&st!=null&&st<mn;};
 // Quantidade sugerida: o que falta até ao mínimo, arredondado à caixa (ou 1 caixa se não falta nada)
-const sugQtd=a=>{const cx=Math.max(1,Number(a.un_caixa)||1),st=stockArt(a)||0,mn=Number(a.minimo)||0,f=mn-st;return f>0?Math.ceil(f/cx)*cx:cx;};
+const sugQtd=a=>{const cx=Math.max(1,Number(a.un_caixa)||1),st=stockArt(a)||0,mn=Number(a.minimo)||0,mx=Number(a.maximo)||0,f=mn-st;
+  if(f>0&&mx>st) return Math.ceil((mx-st)/cx)*cx;   // Picking: repõe até ao máximo
+  return f>0?Math.ceil(f/cx)*cx:cx;};
 const tipoArt=a=>a.tipo&&a.tipo[0]!=="("?a.tipo:"Outros";
-const ORD_T=["Pastilhas","Broca","Broca ponto","Macho","Fresa","Escareador","Buril","Pinça","Cone","Acessórios","Tirantes","Óleo"];
+const ORD_T=["Pastilhas","Pastilha","Broca","Broca ponto","Macho","Fresa","Escareador","Buril","Pinça","Cone","Mandril","Lâmina","Acessórios","Tirantes","Óleo"];
 const jaNaLista=a=>S.compras.filter(p=>ABERTO(p.estado)&&((a.ref&&p.ref===a.ref)||p.artigo===a.descricao)).reduce((s,p)=>s+(Number(p.qtd)||0),0);
 function chipsCorte(){
-  const box=$("ct-chips"), tipos=[...new Set(S.artigos.map(tipoArt))].sort((a,b)=>{const ia=ORD_T.indexOf(a),ib=ORD_T.indexOf(b);return (ia<0?99:ia)-(ib<0?99:ib)||a.localeCompare(b);});
+  const L0=listaCt(), box=$("ct-chips"), tipos=[...new Set(L0.map(tipoArt))].sort((a,b)=>{const ia=ORD_T.indexOf(a),ib=ORD_T.indexOf(b);return (ia<0?99:ia)-(ib<0?99:ib)||a.localeCompare(b);});
   const chave=tipos.join("|"); if(box.dataset.k===chave) return; box.dataset.k=chave; box.replaceChildren();
-  [["","Todas"]].concat(tipos.map(t=>[t,t])).forEach(([v,l])=>{const n=v?S.artigos.filter(a=>tipoArt(a)===v).length:S.artigos.length;
+  [["","Todas"]].concat(tipos.map(t=>[t,t])).forEach(([v,l])=>{const n=v?L0.filter(a=>tipoArt(a)===v).length:L0.length;
     const b=el("button","chip",l+" ("+n+")");b.setAttribute("aria-pressed",String(v===ctTipo));
     b.onclick=()=>{ctTipo=v;box.querySelectorAll(".chip").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));renderCorte();};box.append(b);});
-  const sel=$("ct-maq"), maqs=[...new Set(S.artigos.map(a=>a.maquina).filter(m=>m&&m[0]!=="("))].sort();
+  const sel=$("ct-maq"), maqs=[...new Set(L0.map(a=>a.maquina).filter(m=>m&&m[0]!=="("))].sort();
   const v=sel.value; sel.replaceChildren(new Option("Todas as máquinas",""),...maqs.map(m=>new Option(m,m))); sel.value=maqs.includes(v)?v:"";
 }
 function renderCorte(){
   chipsCorte();
   const q=norm($("ct-q").value).split(/\s+/).filter(Boolean), mq=$("ct-maq").value, so=$("ct-baixo").checked;
-  const txt=a=>norm([a.descricao,a.ferramenta,a.ref,a.tipo,a.marca,a.maquina,a.fornecedor].join(" "));
+  const L0=listaCt(), pk=ctFonte==="picking";
+  $("ct-maq").hidden=pk; $("ct-thMaq").textContent=pk?"Caixa":"Máquina"; $("ct-thMin").textContent=pk?"Mín.–Máx.":"Mín.";
+  $("ct-fonteInfo").textContent=pk?"Lista do ficheiro Picking Maquinação ("+nf.format(PICK.length)+" artigos). O stock, o mínimo e o máximo são os do ficheiro Excel e não se atualizam sozinhos.":"Artigos do Stock AKIRA, com o stock atualizado em tempo real.";
+  const txt=a=>norm([a.descricao,a.ferramenta,a.ref,a.tipo,a.marca,a.maquina,a.fornecedor,a.caixa].join(" "));
   // números (8, 6,8, 10) procuram-se como medida inteira na descrição (Ø8, M8, 8mm), não dentro das referências
   const okCt=(a,w)=>{ if(/^\d+([.,]\d+)?$/.test(w)){ const n=w.replace(",","."); const re=new RegExp("(^|[^0-9.,])"+n.replace(".","[.,]")+"(?![0-9]|[.,][0-9])");
       return re.test(norm([a.descricao,a.ferramenta].join(" "))); } return txt(a).includes(w); };
-  const rows=S.artigos.filter(a=>(!ctTipo||tipoArt(a)===ctTipo)&&(!mq||a.maquina===mq)&&(!so||abaixoMin(a))&&(!q.length||q.every(w=>okCt(a,w))))
+  const rows=L0.filter(a=>(!ctTipo||tipoArt(a)===ctTipo)&&(pk||!mq||a.maquina===mq)&&(!so||abaixoMin(a))&&(!q.length||q.every(w=>okCt(a,w))))
     .sort((a,b)=>(abaixoMin(b)-abaixoMin(a))||(!!a.nao_encomendar-!!b.nao_encomendar)||(a.linha||0)-(b.linha||0));
-  $("ct-count").textContent=nf.format(rows.length)+" de "+nf.format(S.artigos.length)+" artigos";
+  $("ct-count").textContent=nf.format(rows.length)+" de "+nf.format(L0.length)+" artigos";
   // Barra "abaixo do mínimo"
   const falta=rows.filter(a=>abaixoMin(a)&&!a.nao_encomendar&&!jaNaLista(a));
   const fb=$("ct-falta"); fb.replaceChildren();
@@ -620,17 +635,17 @@ function renderCorte(){
     d.append(el("span",null,"⚠️ "+falta.length+" artigo(s) abaixo do mínimo ainda sem pedido."));
     const b=el("button","btn sm ok","➕ Pedir todos ("+falta.length+")");b.onclick=()=>pedirVarios(falta,b);d.append(b);fb.append(d);}
   const tb=$("ct-tbl");tb.replaceChildren();
-  if(!S.artigos.length){const tr=tb.insertRow(),td=tr.insertCell();td.colSpan=7;td.className="empty";td.textContent="Ainda não há artigos no Stock. Importa o ficheiro artigos-efaflu.json na página do Stock.";return;}
+  if(!L0.length){const tr=tb.insertRow(),td=tr.insertCell();td.colSpan=7;td.className="empty";td.textContent=(pk?"O ficheiro picking-maquinacao.js não foi carregado no GitHub.":"Ainda não há artigos no Stock. Importa o ficheiro artigos-efaflu.json na página do Stock.");return;}
   if(!rows.length){const tr=tb.insertRow(),td=tr.insertCell();td.colSpan=7;td.className="empty";td.textContent="Nada encontrado com estes filtros.";return;}
   rows.slice(0,400).forEach(a=>{
     const tr=tb.insertRow(),td=(t,c)=>{const z=tr.insertCell();if(t!=null)z.textContent=t;if(c)z.className=c;return z;};
     if(a.nao_encomendar) tr.style.opacity=".5";
     const c1=td(a.descricao||"(sem descrição)");
-    c1.append(el("span","sub",[tipoArt(a),a.ferramenta,a.marca].filter(Boolean).join(" · ")+(a.nao_encomendar?" · não encomendar":"")));
+    c1.append(el("span","sub",[tipoArt(a),a.ferramenta,a.marca,pk?a.fornecedor:""].filter(Boolean).join(" · ")+(a.nao_encomendar?" · não encomendar":"")));
     const ja=jaNaLista(a); if(ja) c1.append(el("span","in-list","✓ já na lista: "+ja));
-    td(a.maquina&&a.maquina[0]!=="("?a.maquina:"—","hide-sm");td(a.ref||"—","hide-sm nw");
+    td(pk?(a.caixa||"—"):(a.maquina&&a.maquina[0]!=="("?a.maquina:"—"),"hide-sm");td(a.ref||"—","hide-sm nw");
     const st=stockArt(a), cs=td(st==null?"—":nf.format(st),"r nw"); if(abaixoMin(a)){cs.style.color="var(--bad)";cs.style.fontWeight="700";}
-    td(a.minimo?nf.format(a.minimo):"—","r hide-sm");
+    td(pk?((a.minimo!=null?nf.format(a.minimo):"—")+(a.maximo!=null?"–"+nf.format(a.maximo):"")):(a.minimo?nf.format(a.minimo):"—"),"r hide-sm nw");
     const cq=td(null,"r");const qi=el("input","qty-in");qi.type="number";qi.min="1";qi.value=String(sugQtd(a));qi.setAttribute("aria-label","Quantidade");cq.append(qi);
     if(Number(a.un_caixa)>1) cq.append(el("span","sub","cx. "+nf.format(a.un_caixa)));
     const ca=td(null,"nw");
@@ -639,7 +654,7 @@ function renderCorte(){
 }
 const docCorte=(a,qtd,now)=>({artigo:a.descricao||a.ferramenta||"",tipo:tipoArt(a),medida:"",marca:a.marca||"",ref:a.ref||"",qtd,para:a.maquina&&a.maquina[0]!=="("?a.maquina:"",
   motivo:abaixoMin(a)?"Reposição de stock":"Nova",fornecedor:a.fornecedor||"",preco:a.preco_un!=null?Number(a.preco_un):null,urgente:false,nEncomenda:"",
-  obs:a.ferramenta||"",estado:"pedido",origem:"stock",criadoEm:now,criadoPor:S.email,atualizadoEm:now,atualizadoPor:S.email});
+  obs:a._pick?("Picking Maquinação"+(a.caixa?" · caixa "+a.caixa:"")):(a.ferramenta||""),estado:"pedido",origem:a._pick?"picking":"stock",criadoEm:now,criadoPor:S.email,atualizadoEm:now,atualizadoPor:S.email});
 async function pedirCorte(a,qtd,btn){
   btn.disabled=true;
   try{ await db.collection(C_COMP).doc().set(docCorte(a,qtd,new Date().toISOString()));
