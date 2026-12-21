@@ -210,11 +210,11 @@ details.ant summary{cursor:pointer;font-weight:600;padding:4px 0}
   <button class="btn sec hide" id="lkCancel">Cancelar</button>
   <p id="lkErr"></p>
   <a href="#" id="lkEsq" class="small hide" style="color:var(--pri)">Esqueci-me da palavra-passe</a>
-  <div class="small" style="margin-top:14px;opacity:.6">versão 21/12b · jornada 8h</div>
+  <div class="small" style="margin-top:14px;opacity:.6">versão 21/12c · jornada 8h</div>
 </div></div>
 <header>
   <span class="logo"><img src="" data-logo alt="EFAFLU"></span>
-  <h1>Gestão Parque Máquinas <span style="font-size:11px;font-weight:500;opacity:.7;vertical-align:middle" title="Versão da app">v21/12b</span></h1>
+  <h1>Gestão Parque Máquinas <span style="font-size:11px;font-weight:500;opacity:.7;vertical-align:middle" title="Versão da app">v21/12c</span></h1>
   <span id="estado">A carregar…</span>
   <a href="index.html">← Parque Máquinas EFAFLU</a>
   <button class="btn sec" style="padding:6px 12px" onclick="bloquear()">🔒 Sair</button>
@@ -623,7 +623,7 @@ details.ant summary{cursor:pointer;font-weight:600;padding:4px 0}
       <details style="margin-top:10px"><summary style="cursor:pointer;font-weight:600">Pedidos já respondidos</summary><div id="pedFeitos" style="margin-top:8px"></div></details>
     </div>
     <div class="card"><div class="wrap" id="mpTab"></div>
-      <p class="small" style="margin:10px 0 0">Passa o rato (ou toca) num quadrado para ver o detalhe. Clica para registar uma ausência ou falta nesse dia. <b>Clica no número do dia (em cima) ou nos Disponíveis (em baixo) para tirar o relatório desse dia.</b> A linha "Disponíveis" mostra quantas pessoas não estão de férias nem a faltar.</p></div>
+      <p class="small" style="margin:10px 0 0">Passa o rato (ou toca) num quadrado para ver o detalhe. Clica para registar uma ausência ou falta nesse dia. <b>Clica no número do dia (em cima) ou nos Disponíveis (em baixo) para tirar o relatório desse dia.</b> A linha "Disponíveis" mostra, nos dias úteis, quantas pessoas não estão de férias nem a faltar e, nos fins de semana e feriados, quantas vieram trabalhar (a roxo).</p></div>
     <div class="card">
       <div class="row" style="align-items:center">
         <div><h2 style="margin:0">🏖️ Plano de férias do ano <span id="pfAnoTxt"></span></h2></div>
@@ -2489,8 +2489,14 @@ function renderMapa(){
     return `<td class="${cls}" data-tip="${esc(tip+(ani?'\n🎂 Faz anos!':''))}" onclick="${ce&&ce.id?`abrirCelula('${c.id}','${x.d}','${ce.id}')`:ce&&ce.ped?`document.getElementById('pedCard').scrollIntoView({behavior:'smooth'})`:`registarEm('${c.id}','${x.d}')`}">${ce?`<span class="mc ${ce.plan?'plan':''} ${ce.ped?'ped':''}" style="${ce.cor?'background:'+ce.cor:''}">${ce.sig}</span>`:ani?'<span style="font-size:15px">🎂</span>':''}</td>`;
   }).join('')+'</tr>').join('');
   const ativos=ordCol().filter(c=>c.ativo!==false);
-  h+='<tr class="disp"><td class="nmc">Disponíveis</td>'+dias.map(x=>{ const k=ativos.filter(c=>!ausente(c.id,x.d)).length;
-    return `<td class="${x.cls} ${k<ativos.length?'menos':''}" style="cursor:pointer" onclick="relDia('${x.d}')" data-tip="${diaLongo(x.d)}${x.fer?' · '+x.fer:''}\n${k} de ${ativos.length} disponíveis\n📋 Clica para ver o relatório do dia">${k}</td>`; }).join('')+'</tr>';
+  // Dias úteis: quantos estão disponíveis (não faltam nem estão de férias).
+  // Fins de semana e feriados: quantos vieram trabalhar (sábado, horas extra ou banco +).
+  const trabalhou=(c,d)=>!ausente(c.id,d) && regs.some(r=>r.colId===c.id && cobre(r,d) && (r.tipo==='sabado'||r.tipo==='extra'||(r.tipo==='banco'&&r.mov!=='-')));
+  h+='<tr class="disp"><td class="nmc" title="Dias úteis: pessoas disponíveis. Fins de semana e feriados: pessoas que vieram trabalhar.">Disponíveis</td>'+dias.map(x=>{
+    if(x.w===0||x.w===6||x.fer){ const q=ativos.filter(c=>trabalhou(c,x.d)), k=q.length;
+      return `<td class="${x.cls}" style="cursor:pointer;color:${k?'var(--sab)':'var(--muted)'}" onclick="relDia('${x.d}')" data-tip="${diaLongo(x.d)}${x.fer?' · '+x.fer:''}\n${k?k+' a trabalhar: '+q.map(c=>primeiroNome(c.nome)).join(', '):'Ninguém a trabalhar'}\n📋 Clica para ver o relatório do dia">${k||'–'}</td>`; }
+    const k=ativos.filter(c=>!ausente(c.id,x.d)).length;
+    return `<td class="${x.cls} ${k<ativos.length?'menos':''}" style="cursor:pointer" onclick="relDia('${x.d}')" data-tip="${diaLongo(x.d)}\n${k} de ${ativos.length} disponíveis\n📋 Clica para ver o relatório do dia">${k}</td>`; }).join('')+'</tr>';
   $('mpLegAus').innerHTML = Object.values(AUS).map(m=>`<span style="margin-right:12px"><i style="background:${m.cor}"></i>${m.sig} ${m.curto.toLowerCase()}</span>`).join('');
   $('mpTab').innerHTML = cols.length ? h+'</tbody></table>' : '<div class="vazio">Sem colaboradores.</div>';
   const mt=new Date(v+'-15T12:00').toLocaleDateString('pt-PT',{month:'long',year:'numeric'}); $('mpTit').textContent = mt.charAt(0).toUpperCase()+mt.slice(1);
