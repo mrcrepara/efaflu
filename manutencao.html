@@ -184,7 +184,8 @@
           <option value="1">Diária</option><option value="7" selected>Semanal</option><option value="30">Mensal</option>
           <option value="90">Trimestral</option><option value="180">Semestral</option><option value="365">Anual</option></select></label>
         <label>Quem faz<select id="tpmQuem"><option value="op">Operador</option><option value="man">Manutenção</option><option value="ext">Empresa externa</option></select></label>
-        <button class="btn" type="submit">➕ Juntar</button>
+        <button class="btn" type="submit" id="tpmOk">➕ Juntar</button>
+        <button class="btn sec" type="button" id="tpmCanc" hidden>Cancelar</button>
         <button class="btn sec" type="button" id="tpmSug">💡 Sugerir tarefas</button>
       </form>
       <div class="tw" id="tpmPlano"></div>
@@ -195,7 +196,7 @@
   <section data-panel="s5" style="display:grid;gap:16px" hidden>
     <div class="kpis" id="s5K"></div>
     <div class="grid2">
-      <section class="card"><div class="card-h"><h2>📊 Última auditoria por zona</h2></div><div id="s5Zonas"></div></section>
+      <section class="card"><div class="card-h"><h2>📊 Última auditoria por zona / máquina</h2></div><div id="s5Zonas"></div></section>
       <section class="card"><div class="card-h"><h2>📈 Evolução (média de todas as zonas)</h2></div><div id="s5Evo"></div></section>
     </div>
     <section class="card">
@@ -232,7 +233,7 @@
 <dialog id="dlgS5"><form method="dialog" class="dlg" id="s5Form">
   <h3>🧹 Auditoria 5S</h3>
   <div class="frm">
-    <label class="w">Zona<select id="s5AZona" required></select></label>
+    <label class="w">Zona ou máquina<select id="s5AZona" required></select></label>
     <label>Data<input type="date" id="s5AData" required></label>
   </div>
   <p class="muted small" style="margin:0">Pontua cada pergunta de 0 a 4: <b>0</b> nada feito · <b>1</b> fraco · <b>2</b> razoável · <b>3</b> bom · <b>4</b> excelente.</p>
@@ -382,7 +383,7 @@ function renderTPM(){
   if(isDono){
     const ms=maqsAtivas(), sm=$("tpmMaq"), vm=sm.value;
     sm.innerHTML=ms.map(m=>`<option value="${m.id}">${esc((m.codigo?m.codigo+" – ":"")+m.nome)}</option>`).join("")||'<option value="">(regista primeiro as máquinas)</option>'; if(ms.some(m=>m.id===vm)) sm.value=vm;
-    $("tpmPlano").innerHTML=T.length?`<table class="t"><thead><tr><th>Máquina</th><th>Tarefa</th><th>Freq.</th><th>Quem</th><th class="n">Feita</th><th></th></tr></thead><tbody>${E.map(x=>`<tr><td>${esc(nomeMaq(x.t.maqId))}</td><td>${esc(x.t.tarefa)}</td><td>${FREQ[x.t.freq]||x.t.freq+" d"}</td><td>${QUEM[x.t.quem]||""}</td><td class="n">${x.n}×</td><td class="n"><button class="ic" title="Tirar do plano" data-deltar="${x.t.id}">🗑️</button></td></tr>`).join("")}</tbody></table>`:"";
+    $("tpmPlano").innerHTML=T.length?`<table class="t"><thead><tr><th>Máquina</th><th>Tarefa</th><th>Freq.</th><th>Quem</th><th class="n">Feita</th><th></th></tr></thead><tbody>${E.map(x=>`<tr><td>${esc(nomeMaq(x.t.maqId))}</td><td>${esc(x.t.tarefa)}</td><td>${FREQ[x.t.freq]||x.t.freq+" d"}</td><td>${QUEM[x.t.quem]||""}</td><td class="n">${x.n}×</td><td class="n" style="white-space:nowrap"><button class="ic" title="Editar tarefa" data-edtar="${x.t.id}">✏️</button><button class="ic" title="Tirar do plano" data-deltar="${x.t.id}">🗑️</button></td></tr>`).join("")}</tbody></table>`:"";
   }
 }
 $("tpmFMaq").onchange=renderTPM; $("tpmFEst").onchange=renderTPM;
@@ -392,9 +393,16 @@ $("tpmLista").addEventListener("click",async e=>{
     await gravar("tpm_reg_"+ano,{r:{[uid()]:{t:b.dataset.feito,d:HOJE,por:meuEmail,em:new Date().toISOString()}}}); }
   if(b.dataset.undo){ b.disabled=true; await gravar("tpm_reg_"+b.dataset.ano,{r:{[b.dataset.undo]:APAGAR()}}); }
 });
+let tpmEdit=null;
+function tpmModo(t){ tpmEdit=t?t.id:null; $("tpmOk").textContent=t?"💾 Guardar alteração":"➕ Juntar"; $("tpmCanc").hidden=!t; $("tpmSug").hidden=!!t;
+  if(t){ $("tpmMaq").value=t.maqId; $("tpmTar").value=t.tarefa; $("tpmFreq").value=String(t.freq); $("tpmQuem").value=t.quem||"op"; $("tpmTar").focus(); $("tpmForm").scrollIntoView({behavior:"smooth",block:"center"}); }
+  else $("tpmTar").value=""; }
+$("tpmCanc").onclick=()=>tpmModo(null);
 $("tpmForm").addEventListener("submit",async e=>{
   e.preventDefault(); const maqId=$("tpmMaq").value, tarefa=$("tpmTar").value.trim(); if(!maqId||!tarefa) return;
-  if(await gravar("tpm",{tar:{[uid()]:{maqId,tarefa,freq:+$("tpmFreq").value,quem:$("tpmQuem").value,desde:HOJE}}})) $("tpmTar").value="";
+  const old=tpmEdit?tarefas().find(t=>t.id===tpmEdit):null;
+  const t={maqId,tarefa,freq:+$("tpmFreq").value,quem:$("tpmQuem").value,desde:old?(old.desde||HOJE):HOJE};
+  if(await gravar("tpm",{tar:{[tpmEdit||uid()]:t}})) tpmModo(null);
 });
 $("tpmSug").onclick=async()=>{
   const maqId=$("tpmMaq").value; if(!maqId) return;
@@ -404,6 +412,7 @@ $("tpmSug").onclick=async()=>{
   if(confirm("Juntar "+Object.keys(novas).length+" tarefas típicas à máquina "+nomeMaq(maqId)+"?\nDepois podes apagar as que não se aplicam.")) gravar("tpm",{tar:novas});
 };
 $("tpmPlano").addEventListener("click",e=>{
+  const ed=e.target.closest("[data-edtar]"); if(ed){ const t=tarefas().find(x=>x.id===ed.dataset.edtar); if(t) tpmModo(t); return; }
   const b=e.target.closest("[data-deltar]"); if(!b) return; const t=tarefas().find(x=>x.id===b.dataset.deltar);
   if(t&&confirm('Tirar do plano "'+t.tarefa+'"?')) gravar("tpm",{tar:{[t.id]:APAGAR()}});
 });
@@ -439,22 +448,27 @@ const S5=[
   {s:"5S · Manter",c:"#6b4fbb",q:["As auditorias 5S são feitas com regularidade","As ações das auditorias anteriores foram feitas","A equipa cumpre as regras sem ser lembrada","Os EPI são usados corretamente"]}
 ];
 const zonas=()=>Object.entries(doc("s5").zonas||{}).map(([id,z])=>({id,...z})).filter(z=>z&&z.nome).sort((a,b)=>a.nome.localeCompare(b.nome,"pt"));
+// O que se pode auditar: as zonas e as máquinas (as máquinas ficam com id "maq:<id>")
+const alvos=()=>zonas().map(z=>({...z,tipo:"zona"})).concat(maqsAtivas().map(m=>({id:"maq:"+m.id,nome:"🚜 "+(m.codigo?m.codigo+" – ":"")+m.nome,tipo:"maq"})));
+const nomeAlvo=id=>{ if(String(id).startsWith("maq:")) return "🚜 "+nomeMaq(id.slice(4)); const z=zonas().find(x=>x.id===id); return z?z.nome:"(zona apagada)"; };
 const auds=()=>Object.entries(doc("s5").aud||{}).map(([id,a])=>({id,...a})).filter(a=>a&&a.d&&Array.isArray(a.n)).sort((a,b)=>b.d.localeCompare(a.d));
 const pctAud=a=>a.n.reduce((s,v)=>s+(+v||0),0)/(a.n.length*4);
 const pctS=(a,i)=>a.n.slice(i*4,i*4+4).reduce((s,v)=>s+(+v||0),0)/16;
 function renderS5(){
-  const Z=zonas(), A=auds(), mes=HOJE.slice(0,7);
+  const Z0=zonas(), A=auds(), mes=HOJE.slice(0,7);
+  // zonas sempre; máquinas só se já tiverem sido auditadas
+  const Z=Z0.concat(alvos().filter(x=>x.tipo==="maq"&&A.some(a=>a.zona===x.id)));
   const ult=Z.map(z=>({z,a:A.find(a=>a.zona===z.id)})), com=ult.filter(x=>x.a);
   const media=com.length?com.reduce((s,x)=>s+pctAud(x.a),0)/com.length:null;
   const mesF=new Set(A.filter(a=>a.d.startsWith(mes)).map(a=>a.zona)).size;
   const srt=com.slice().sort((a,b)=>pctAud(b.a)-pctAud(a.a));
   $("s5K").innerHTML=[
     kpi("Média 5S",p0(media),com.length?"última auditoria de "+com.length+" zona(s)":"Ainda sem auditorias",clsPct(media)),
-    kpi("Auditadas este mês",nf.format(mesF)+" de "+nf.format(Z.length),"zonas",Z.length&&mesF<Z.length?"warn":"ok"),
+    kpi("Auditadas este mês",nf.format(mesF)+" de "+nf.format(Z.length),"zonas e máquinas",Z.length&&mesF<Z.length?"warn":"ok"),
     kpi("Melhor zona",srt.length?p0(pctAud(srt[0].a)):"—",srt.length?esc(srt[0].z.nome):"",srt.length?clsPct(pctAud(srt[0].a)):""),
     kpi("Zona a melhorar",srt.length>1?p0(pctAud(srt[srt.length-1].a)):"—",srt.length>1?esc(srt[srt.length-1].z.nome):"",srt.length>1?clsPct(pctAud(srt[srt.length-1].a)):"")
   ].join("");
-  $("s5Zonas").innerHTML=!Z.length?`<p class="vazio">Ainda não há zonas.${isDono?" Junta-as em baixo.":""}</p>`:ult.map(x=>{
+  $("s5Zonas").innerHTML=!Z.length?`<p class="vazio">Ainda não há zonas nem máquinas auditadas.${isDono?" Junta as zonas em baixo ou faz uma auditoria a uma máquina.":""}</p>`:ult.map(x=>{
     if(!x.a) return `<p style="margin:6px 0"><b>${esc(x.z.nome)}</b> <span class="st mut">sem auditoria</span></p>`;
     const t=pctAud(x.a);
     return `<div style="margin:6px 0 12px"><div style="display:flex;justify-content:space-between;gap:8px"><b>${esc(x.z.nome)}</b><span><span class="muted small">${dPT(x.a.d)}</span> <span class="st ${clsPct(t)}">${p0(t)}</span></span></div>
@@ -464,26 +478,30 @@ function renderS5(){
   $("s5Evo").innerHTML=`<div class="bars">${meses.map(m=>{const am=A.filter(a=>a.d.startsWith(m));const v=am.length?am.reduce((s,a)=>s+pctAud(a),0)/am.length:null;
     return `<div class="br"><span>${new Date(m+"-15T12:00").toLocaleDateString("pt-PT",{month:"short",year:"2-digit"})}</span><span class="tr"><i style="width:${(v||0)*100}%;background:${corPct(v)}"></i></span><span class="v">${v==null?"—":p0(v)}</span></div>`;}).join("")}</div>
     <p class="muted small" style="margin:8px 0 0">Verde a partir de 80% · laranja de 60% a 79% · vermelho abaixo de 60%.</p>`;
-  $("s5Lista").innerHTML=A.length?`<table class="t"><thead><tr><th>Data</th><th>Zona</th>${S5.map(s=>`<th class="n">${s.s.slice(0,2)}</th>`).join("")}<th class="n">Total</th><th>Ações / observações</th><th></th></tr></thead><tbody>${A.slice(0,60).map(a=>`<tr>
-    <td>${dPT(a.d)}</td><td>${esc((Z.find(z=>z.id===a.zona)||{}).nome||"(zona apagada)")}</td>${S5.map((s,i)=>`<td class="n">${p0(pctS(a,i))}</td>`).join("")}
+  $("s5Lista").innerHTML=A.length?`<table class="t"><thead><tr><th>Data</th><th>Zona / máquina</th>${S5.map(s=>`<th class="n">${s.s.slice(0,2)}</th>`).join("")}<th class="n">Total</th><th>Ações / observações</th><th></th></tr></thead><tbody>${A.slice(0,60).map(a=>`<tr>
+    <td>${dPT(a.d)}</td><td>${esc(nomeAlvo(a.zona))}</td>${S5.map((s,i)=>`<td class="n">${p0(pctS(a,i))}</td>`).join("")}
     <td class="n"><span class="st ${clsPct(pctAud(a))}">${p0(pctAud(a))}</span></td><td style="max-width:320px">${esc(a.obs||"")}</td>
     <td class="n">${isDono?`<button class="ic" data-delaud="${a.id}" title="Apagar">🗑️</button>`:""}</td></tr>`).join("")}</tbody></table>`:'<p class="vazio">Ainda não há auditorias.</p>';
   if(isDono){
     const cs=colsAtivos(); $("s5ZResp").innerHTML='<option value="">—</option>'+cs.map(c=>`<option value="${c.id}">${esc(c.nome)}</option>`).join("");
-    $("s5ZLista").innerHTML=Z.map(z=>`<div style="display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)"><span style="flex:1"><b>${esc(z.nome)}</b>${z.resp?' <span class="muted small">· '+esc(nomeCol(z.resp))+'</span>':""}</span><button class="ic" data-delz="${z.id}" title="Apagar zona">🗑️</button></div>`).join("");
+    $("s5ZLista").innerHTML=Z0.map(z=>`<div style="display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)"><span style="flex:1"><b>${esc(z.nome)}</b>${z.resp?' <span class="muted small">· '+esc(nomeCol(z.resp))+'</span>':""}</span><button class="ic" data-edz="${z.id}" title="Mudar o nome">✏️</button><button class="ic" data-delz="${z.id}" title="Apagar zona">🗑️</button></div>`).join("")
+      +'<p class="muted small" style="margin:8px 0 0">As máquinas registadas também aparecem na lista quando fazes uma auditoria, não é preciso juntá-las aqui.</p>';
   }
 }
 $("s5ZForm").addEventListener("submit",async e=>{e.preventDefault();const nome=$("s5ZNome").value.trim();if(!nome)return;
   if(zonas().some(z=>z.nome.toLowerCase()===nome.toLowerCase())){alert("Essa zona já existe.");return;}
   if(await gravar("s5",{zonas:{[uid()]:{nome,resp:$("s5ZResp").value}}})) $("s5ZNome").value="";});
-$("s5ZLista").addEventListener("click",e=>{const b=e.target.closest("[data-delz]");if(!b)return;const z=zonas().find(x=>x.id===b.dataset.delz);
+$("s5ZLista").addEventListener("click",e=>{
+  const ed=e.target.closest("[data-edz]"); if(ed){ const z=zonas().find(x=>x.id===ed.dataset.edz); if(!z) return; const n=prompt("Novo nome da zona:",z.nome); if(n&&n.trim()&&n.trim()!==z.nome) gravar("s5",{zonas:{[z.id]:{nome:n.trim()}}}); return; }
+  const b=e.target.closest("[data-delz]");if(!b)return;const z=zonas().find(x=>x.id===b.dataset.delz);
   if(z&&confirm('Apagar a zona "'+z.nome+'"? As auditorias antigas ficam guardadas.'))gravar("s5",{zonas:{[z.id]:APAGAR()}});});
 $("s5Lista").addEventListener("click",e=>{const b=e.target.closest("[data-delaud]");if(!b)return;if(confirm("Apagar esta auditoria?"))gravar("s5",{aud:{[b.dataset.delaud]:APAGAR()}});});
 let s5Notas=[];
 function s5Tot(){const f=s5Notas.filter(v=>v!=null);$("s5ATot").textContent=f.length?"Total: "+p0(f.reduce((s,v)=>s+v,0)/(20*4))+(f.length<20?" ("+f.length+"/20 respondidas)":""):"";}
 $("s5Nova").onclick=()=>{
-  const Z=zonas(); if(!Z.length){alert("Junta primeiro as zonas a auditar (em baixo).");return;}
-  $("s5AZona").innerHTML=Z.map(z=>`<option value="${z.id}">${esc(z.nome)}</option>`).join(""); $("s5AData").value=HOJE; $("s5AObs").value="";
+  const Z=zonas(), M=alvos().filter(x=>x.tipo==="maq"); if(!Z.length&&!M.length){alert("Junta primeiro as zonas a auditar (em baixo) ou regista as máquinas.");return;}
+  $("s5AZona").innerHTML=(Z.length?`<optgroup label="Zonas">${Z.map(z=>`<option value="${z.id}">${esc(z.nome)}</option>`).join("")}</optgroup>`:"")
+    +(M.length?`<optgroup label="Máquinas">${M.map(m=>`<option value="${m.id}">${esc(m.nome)}</option>`).join("")}</optgroup>`:""); $("s5AData").value=HOJE; $("s5AObs").value="";
   s5Notas=Array(20).fill(null);
   $("s5Q").innerHTML=S5.map((s,i)=>`<fieldset><legend style="color:${s.c}">${s.s}</legend>${s.q.map((q,j)=>`<div class="qq"><span>${esc(q)}</span><span class="sc" data-i="${i*4+j}">${[0,1,2,3,4].map(v=>`<button type="button" data-v="${v}" aria-pressed="false">${v}</button>`).join("")}</span></div>`).join("")}</fieldset>`).join("");
   s5Tot(); $("dlgS5").showModal();
