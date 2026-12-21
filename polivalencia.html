@@ -148,7 +148,27 @@
   body.apres .mwrap{max-height:none}
   .sairApres{position:fixed;right:14px;bottom:14px;z-index:999;display:none}
   body.apres .sairApres{display:block}
-  @media print{.noapres{display:none!important}.mwrap{max-height:none;overflow:visible}.card{break-inside:avoid}}
+  .soprint{display:none}
+  @page{size:A4 landscape;margin:9mm}
+  @media print{
+    .noapres{display:none!important}
+    body{background:#fff!important;font-size:12px}
+    *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    .band .in{padding:6px 0!important;max-width:none}.band h1{font-size:20px!important}
+    main{max-width:none!important;padding:8px 0!important;gap:10px!important}
+    .card{padding:10px 12px!important;box-shadow:none!important;break-inside:auto}
+    .kpis{grid-template-columns:repeat(4,1fr)!important;gap:8px!important}.kpi{padding:8px 10px!important}.kpi .v{font-size:24px!important}
+    .mwrap{max-height:none;overflow:visible;border:0}
+    table.mx{font-size:11px}table.mx thead th.p{height:105px;width:34px;min-width:34px}table.mx td.c{padding:1px}
+    table.mx th,table.mx td{padding:2px 4px!important}table.mx td.c svg{width:17px;height:17px}
+    table.mx tfoot{display:table-row-group}table.mx tr{break-inside:avoid}
+    .leg{font-size:11px}.leg svg{width:14px;height:14px}.card-h h2{font-size:14px}
+    .kpi .k{font-size:10px!important}.kpi .s{font-size:10.5px!important}
+    table.mx thead th,table.mx tfoot td,table.mx .nm{position:static!important}
+    .grid2{grid-template-columns:1fr 1fr!important}.grid2 .card{break-inside:avoid}
+    .soprint{display:flex!important;justify-content:space-between;font-size:11px;color:#555;margin-top:6px}
+    .soprint .ass{border-top:1px solid #999;padding-top:3px;min-width:200px;text-align:center}
+  }
 </style>
 </head>
 <body>
@@ -198,6 +218,7 @@
     <div id="listaPostos"></div>
   </section>
 
+  <div class="soprint"><span id="pData"></span><span class="ass">Team Leader</span><span class="ass">Visto da chefia</span></div>
   <p class="muted small nota">Níveis (método ILUO): <b>0</b> não sabe · <b>1</b> em formação · <b>2</b> faz com ajuda · <b>3</b> autónomo · <b>4</b> autónomo e pode ensinar.
     Índice de polivalência = % de células com nível 3 ou 4. Polivalente = autónomo em 3 ou mais postos.</p>
 </main>
@@ -362,6 +383,7 @@ $("fLogin").addEventListener("submit",async e=>{
 $("lForgot").onclick=async()=>{const em=$("lEmail").value.trim();if(!em){$("lErr").textContent="Escreve primeiro o teu email.";return;}
   try{await auth.sendPasswordResetEmail(em);$("lErr").textContent="Enviámos um email para criares nova palavra-passe.";}catch(err){$("lErr").textContent="Não foi possível enviar o email.";}};
 
+window.addEventListener("beforeprint",()=>{const d=new Date();$("pData").textContent="Impresso a "+d.toLocaleDateString("pt-PT")+" às "+d.toLocaleTimeString("pt-PT",{hour:"2-digit",minute:"2-digit"});});
 // Modo apresentação
 const sair=document.createElement("button");sair.className="btn sairApres";sair.type="button";sair.textContent="✖ Sair da apresentação";document.body.append(sair);
 const fimApres=()=>{document.body.classList.remove("apres");if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});};
