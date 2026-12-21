@@ -23,6 +23,7 @@
     { href: "assiduidade.html#plan", ic: "📅", t: "Sábados / planeamento", p: "dc" },
     { href: "assiduidade.html#mapa", ic: "🏖️", t: "Mapa de férias", p: "dc" },
     { href: "assiduidade.html#pes", ic: "🦺", t: "Formações e EPIs", p: "dc" },
+    { href: "polivalencia.html", ic: "🧩", t: "Polivalência", p: "dc" },
     { href: "assiduidade.html#eu", ic: "🙋", t: "As minhas férias", p: "k" },
     { grupo: "Produção" },
     { href: "assiduidade.html#maq", ic: "🚜", t: "Máquinas e avarias", p: "dc" },
