@@ -210,11 +210,11 @@ details.ant summary{cursor:pointer;font-weight:600;padding:4px 0}
   <button class="btn sec hide" id="lkCancel">Cancelar</button>
   <p id="lkErr"></p>
   <a href="#" id="lkEsq" class="small hide" style="color:var(--pri)">Esqueci-me da palavra-passe</a>
-  <div class="small" style="margin-top:14px;opacity:.6">versão 22/11b · jornada 8h</div>
+  <div class="small" style="margin-top:14px;opacity:.6">versão 21/12 · jornada 8h</div>
 </div></div>
 <header>
   <span class="logo"><img src="" data-logo alt="EFAFLU"></span>
-  <h1>Gestão Parque Máquinas <span style="font-size:11px;font-weight:500;opacity:.7;vertical-align:middle" title="Versão da app">v22/11b</span></h1>
+  <h1>Gestão Parque Máquinas <span style="font-size:11px;font-weight:500;opacity:.7;vertical-align:middle" title="Versão da app">v21/12</span></h1>
   <span id="estado">A carregar…</span>
   <a href="index.html">← Parque Máquinas EFAFLU</a>
   <button class="btn sec" style="padding:6px 12px" onclick="bloquear()">🔒 Sair</button>
@@ -442,6 +442,13 @@ details.ant summary{cursor:pointer;font-weight:600;padding:4px 0}
           </select></div>
         <div id="boxIni2" class="hide"><label>2.º período – início</label><input type="time" id="rHIni2"></div>
         <div id="boxFimH2" class="hide"><label>2.º período – fim</label><div class="inline"><input type="time" id="rHFim2"><button class="mini" onclick="abrir2P(false)" title="Tirar o 2.º período">✕</button></div></div>
+        <div id="boxAlmoco" class="hide" style="max-width:190px"><label>Almoço</label>
+          <select id="rAlmoco" onchange="calcHoras()" title="Quanto tempo de almoço tirar às horas. Automático: tira 1h se o período apanhar das 12:00 às 13:00.">
+            <option value="">Automático (12h–13h)</option>
+            <option value="0">Sem almoço</option>
+            <option value="30">½ hora</option>
+            <option value="60">1 hora</option>
+          </select></div>
         <div id="boxHoras"><label>Horas <span class="small" id="rAlm" style="font-weight:400"></span></label><input type="number" id="rHoras" step="0.25" min="0"></div>
         <div id="boxMotivo"><label>Motivo</label>
           <select id="rMotivo">
@@ -616,7 +623,7 @@ details.ant summary{cursor:pointer;font-weight:600;padding:4px 0}
       <details style="margin-top:10px"><summary style="cursor:pointer;font-weight:600">Pedidos já respondidos</summary><div id="pedFeitos" style="margin-top:8px"></div></details>
     </div>
     <div class="card"><div class="wrap" id="mpTab"></div>
-      <p class="small" style="margin:10px 0 0">Passa o rato (ou toca) num quadrado para ver o detalhe. Clica para registar uma ausência ou falta nesse dia. A linha "Disponíveis" mostra quantas pessoas não estão de férias nem a faltar.</p></div>
+      <p class="small" style="margin:10px 0 0">Passa o rato (ou toca) num quadrado para ver o detalhe. Clica para registar uma ausência ou falta nesse dia. <b>Clica no número do dia (em cima) ou nos Disponíveis (em baixo) para tirar o relatório desse dia.</b> A linha "Disponíveis" mostra quantas pessoas não estão de férias nem a faltar.</p></div>
     <div class="card">
       <div class="row" style="align-items:center">
         <div><h2 style="margin:0">🏖️ Plano de férias do ano <span id="pfAnoTxt"></span></h2></div>
@@ -1162,9 +1169,24 @@ function diasUteis(a,b){
   return n;
 }
 function agoraEm(id){ $(id).value=horaLocal(new Date()); calcHoras(); }
+// Minutos entre duas horas, sem descontar almoço
+const minsBrutos = (a,b) => { if(!a||!b) return 0; const i=minDe(a); let f=minDe(b); if(f<i) f+=1440; return f-i; };
 function calcHoras(){
   const a=$('rHIni').value, b=$('rHFim').value, dois=visivel('boxIni2'), a2=dois?$('rHIni2').value:'', b2=dois?$('rHFim2').value:'';
   const p1 = a&&b, p2 = a2&&b2; if(!p1 && !p2) return;
+  // Almoço escolhido à mão (sem / ½ hora / 1 hora): tira-se uma vez ao 1.º período (ou ao 2.º se só houver esse)
+  const alm=$('rAlmoco').value;
+  if(alm!==''){
+    const am=+alm, b1=p1?minsBrutos(a,b):0, b2m=p2?minsBrutos(a2,b2):0;
+    if(mov2Dif()){
+      const h1=Math.max(0,b1-(p1?am:0))/60, h2=Math.max(0,b2m-(p1?0:am))/60, m1=$('rMov').value, m2=$('rMov2').value;
+      $('rHoras').value=Math.round(h1*100)/100; const liq=(m1==='-'?-h1:h1)+(m2==='-'?-h2:h2);
+      $('rAlm').textContent=`(${m1==='-'?'−':'+'}${hm(h1)} ${m2==='-'?'−':'+'} ${hm(h2)} = ${liq<0?'−':'+'}${hm(Math.abs(liq))})`; return;
+    }
+    $('rHoras').value=Math.round(Math.max(0,b1+b2m-am)/60*100)/100;
+    $('rAlm').textContent=(p1&&p2?'(soma dos 2 períodos, ':'(')+(am?'já sem '+(am===30?'½ hora':'1 hora')+' de almoço)':'sem almoço)');
+    return;
+  }
   // Banco de horas com movimentos diferentes (ex.: entrou 30 min mais cedo e saiu 4h mais cedo): ficam 2 registos
   if(mov2Dif()){
     const h1=p1?minsTrab(a,b)/60:0, h2=p2?minsTrab(a2,b2)/60:0, m1=$('rMov').value, m2=$('rMov2').value;
@@ -1196,6 +1218,7 @@ function ajustarForm(){
   $('boxDias').classList.toggle('hide', ['extra','sabado','banco'].includes(t));
   $('boxHoras').classList.toggle('hide', !temHoras);
   $('boxIni').classList.toggle('hide', !temHoras);
+  $('boxAlmoco').classList.toggle('hide', !temHoras);
   $('boxFimH').classList.toggle('hide', !temHoras);
   const tem2 = temHoras && !!($('rHIni2').value||$('rHFim2').value);
   $('box2P').classList.toggle('hide', !temHoras || tem2); $('boxIni2').classList.toggle('hide', !tem2); $('boxFimH2').classList.toggle('hide', !tem2);
@@ -1273,7 +1296,7 @@ async function guardarRegisto2(){
   { const mv = tipo==='banco'?$('rMov').value:'', hh = compensa==='banco'?hBanco:(tipo==='ausencia'?0:horas);
     const igual = regs.find(r=>r.id!==editReg && r.colId===colId && r.data===data && r.tipo===tipo && (r.mov||'')===mv && (r.horas||0)===hh && (r.motivo||'')===motivo);
     if(igual && !await perguntar('Já existe um registo igual neste dia:\n\n'+descReg(igual)+'\n\nGuardar outro mesmo assim?','Sim, guardar','Não')) return; }
-  const r = {id: editReg||uid(), colId, tipo, mov: tipo==='banco'?$('rMov').value:'', data, fim, dias, horas: compensa==='banco'?hBanco:(tipo==='ausencia'?0:horas), hIni, hFim, hIni2, hFim2, motivo, compensa, origem, obs,
+  const r = {id: editReg||uid(), colId, tipo, mov: tipo==='banco'?$('rMov').value:'', data, fim, dias, horas: compensa==='banco'?hBanco:(tipo==='ausencia'?0:horas), hIni, hFim, hIni2, hFim2, almoco: visivel('boxAlmoco')&&(hIni||hIni2)?$('rAlmoco').value:'', motivo, compensa, origem, obs,
              criado: new Date().toISOString()};
   if(mov2Dif()){
     // 2 registos: o 1.º período com o movimento escolhido em cima e o 2.º com o outro movimento
@@ -1297,7 +1320,7 @@ function limparForm(){
   editReg=null; $('regTitulo').textContent='Novo registo'; $('boxCancel').classList.add('hide'); $('boxApagar').classList.add('hide');
   if(!$('rData').value) $('rData').value=hoje();
   $('rFim').value=''; $('rComp').value='folga'; rotulosDia(); $('rDias').value=1; $('rHoras').value='';
-  $('rHIni').value=''; $('rHFim').value=''; $('rHIni2').value=''; $('rHFim2').value=''; $('rMov2').value=''; $('rObs').value=''; $('rMov').value='+'; $('rOrig').value='';
+  $('rHIni').value=''; $('rHFim').value=''; $('rHIni2').value=''; $('rHFim2').value=''; $('rMov2').value=''; $('rAlmoco').value=''; $('rObs').value=''; $('rMov').value='+'; $('rOrig').value='';
   ajustarForm();
 }
 function editarReg(id){
@@ -1307,6 +1330,7 @@ function editarReg(id){
   $('rData').value=r.data; rotulosDia(); $('rFim').value=r.fim||''; $('rDias').value=r.dias||0; $('rHoras').value=r.horas||'';
   $('rHIni').value=(r.hIni||'').slice(0,5); $('rHFim').value=(r.hFim||'').slice(0,5);
   $('rHIni2').value=(r.hIni2||'').slice(0,5); $('rHFim2').value=(r.hFim2||'').slice(0,5);
+  $('rAlmoco').value=r.almoco||'';
   if(r.mov) $('rMov').value=r.mov;
   $('rObs').value=r.obs||''; ajustarForm();
   $('regTitulo').textContent='Editar registo'; $('boxCancel').classList.remove('hide'); $('boxApagar').classList.remove('hide');
@@ -2455,7 +2479,7 @@ function renderMapa(){
   const cols=ordCol().filter(c=>c.ativo!==false || regs.some(r=>r.colId===c.id && r.data.slice(0,7)===v));
   const ini='DSTQQSS';
   dias.forEach(x=>{ x.fer=feriado(x.d); x.cls=(x.w===0||x.w===6?'fds ':'')+(x.fer?'fer ':'')+(x.d===hj?'hj ':''); });
-  let h='<table class="mapa"><thead><tr><th class="nmc">Colaborador</th>'+dias.map(x=>`<th class="${x.cls}" ${x.fer?`data-tip="🎉 ${esc(x.fer)}"`:''}><div>${x.fer?'🎉':ini[x.w]}</div>${x.i}</th>`).join('')+'</tr></thead><tbody>';
+  let h='<table class="mapa"><thead><tr><th class="nmc">Colaborador</th>'+dias.map(x=>`<th class="${x.cls}" style="cursor:pointer" onclick="relDia('${x.d}')" data-tip="${x.fer?'🎉 '+esc(x.fer)+'\n':''}📋 Clica para ver o relatório deste dia"><div>${x.fer?'🎉':ini[x.w]}</div>${x.i}</th>`).join('')+'</tr></thead><tbody>';
   h+=cols.map(c=>`<tr><td class="nmc" title="${esc(c.nome)}">${esc(c.num)} ${esc(primeiroNome(c.nome))}</td>`+dias.map(x=>{
     const ce=celula(c.id,x.d), cls=x.cls;
     const tip=`${c.nome}\n${diaLongo(x.d)}${x.fer?'\n🎉 '+x.fer:''}${ce?'\n'+ce.txt:''}${papel==='consulta'?'':ce&&ce.id?'\n(clica para corrigir ou apagar)':'\n(clica para registar)'}`;
@@ -2464,12 +2488,80 @@ function renderMapa(){
   }).join('')+'</tr>').join('');
   const ativos=ordCol().filter(c=>c.ativo!==false);
   h+='<tr class="disp"><td class="nmc">Disponíveis</td>'+dias.map(x=>{ const k=ativos.filter(c=>!ausente(c.id,x.d)).length;
-    return `<td class="${x.cls} ${k<ativos.length?'menos':''}" data-tip="${diaLongo(x.d)}${x.fer?' · '+x.fer:''}\n${k} de ${ativos.length} disponíveis">${k}</td>`; }).join('')+'</tr>';
+    return `<td class="${x.cls} ${k<ativos.length?'menos':''}" style="cursor:pointer" onclick="relDia('${x.d}')" data-tip="${diaLongo(x.d)}${x.fer?' · '+x.fer:''}\n${k} de ${ativos.length} disponíveis\n📋 Clica para ver o relatório do dia">${k}</td>`; }).join('')+'</tr>';
   $('mpLegAus').innerHTML = Object.values(AUS).map(m=>`<span style="margin-right:12px"><i style="background:${m.cor}"></i>${m.sig} ${m.curto.toLowerCase()}</span>`).join('');
   $('mpTab').innerHTML = cols.length ? h+'</tbody></table>' : '<div class="vazio">Sem colaboradores.</div>';
   const mt=new Date(v+'-15T12:00').toLocaleDateString('pt-PT',{month:'long',year:'numeric'}); $('mpTit').textContent = mt.charAt(0).toUpperCase()+mt.slice(1);
   renderPlanoFerias();
 }
+/* ---------------- RELATÓRIO DE UM DIA (clicar no dia do mapa) ---------------- */
+function dadosDia(d){
+  const ativos=ordCol().filter(c=>c.ativo!==false), rs=regs.filter(r=>cobre(r,d));
+  const lin=t=>rs.filter(t).map(r=>({r, c:nomeCol(r.colId)})).sort((a,b)=>String(a.c.num).localeCompare(String(b.c.num),'pt',{numeric:true}));
+  return {
+    ativos, fer:feriado(d), disp:ativos.filter(c=>!ausente(c.id,d)).length,
+    ext:lin(r=>r.tipo==='extra'), sab:lin(r=>r.tipo==='sabado'),
+    bMais:lin(r=>r.tipo==='banco'&&r.mov!=='-'), bMenos:lin(r=>r.tipo==='banco'&&r.mov==='-'),
+    falt:lin(r=>r.tipo==='falta_i'||r.tipo==='falta_j'), aus:lin(r=>r.tipo==='ausencia'),
+    ani:ativos.filter(c=>fazAnosEm(c,d))
+  };
+}
+const linhaDia = x => { const r=x.r; return `${x.c.nome}${r.horas?' – '+hm(r.horas):''}${perTxt(r)?' ('+perTxt(r)+')':''}${r.tipo==='falta_i'?' – injustificada':r.tipo==='falta_j'?' – justificada':''}${r.tipo==='ausencia'?' – '+motAus(r)+(r.fim&&r.fim!==r.data?' até '+dataPT(r.fim).slice(0,5):''):''}${r.obs?' – '+r.obs:''}`; };
+function textoDia(d){
+  const D=dadosDia(d), tot=(a)=>a.reduce((s,x)=>s+(x.r.horas||0),0);
+  let t=`📋 *Resumo do dia – ${diaLongo(d)}*${D.fer?'\n🎉 Feriado: '+D.fer:''}\nParque de Máquinas EFAFLU\n\n`;
+  if(!D.fer && ![0,6].includes(new Date(d+'T12:00').getDay())) t+=`👥 Disponíveis: *${D.disp} de ${D.ativos.length}*\n\n`;
+  const bloco=(tit,a,soma)=>{ if(!a.length) return; t+=`*${tit}*${soma?' – '+hm(tot(a)):''} (${a.length})\n`+a.map(x=>'• '+linhaDia(x)).join('\n')+'\n\n'; };
+  bloco('⏱️ Horas extra',D.ext,true); bloco('📅 Sábado trabalhado',D.sab,true);
+  bloco('🏦 Banco de horas +',D.bMais,true); bloco('🏦 Banco de horas −',D.bMenos,true);
+  bloco('❌ Faltas',D.falt,false); bloco('🏖️ Ausências',D.aus,false);
+  if(D.ani.length) t+='🎂 Aniversário: '+D.ani.map(c=>c.nome).join(', ')+'\n\n';
+  if(!D.ext.length&&!D.sab.length&&!D.bMais.length&&!D.bMenos.length&&!D.falt.length&&!D.aus.length) t+='Sem registos neste dia.\n\n';
+  return t+assinatura();
+}
+function relDia(d){
+  abrirPainel('📋 Relatório do dia', `
+    <div class="row" style="margin-bottom:8px;align-items:flex-end">
+      <div style="max-width:200px"><label>Dia</label><input type="date" id="rdDia" value="${d}"></div>
+      <div style="flex:0;white-space:nowrap"><button class="btn sec" type="button" onclick="$('rdDia').value=somaDias($('rdDia').value,-1);$('rdDia').dispatchEvent(new Event('change'))">◀ Anterior</button>
+        <button class="btn sec" type="button" onclick="$('rdDia').value=somaDias($('rdDia').value,1);$('rdDia').dispatchEvent(new Event('change'))">Seguinte ▶</button></div>
+    </div>
+    <textarea id="pnTxt" style="min-height:280px"></textarea>
+    <p class="small" style="margin:6px 0 0">Podes alterar o texto antes de enviar.</p>
+    <div class="acoes" style="justify-content:flex-end">
+      <button class="btn sec" onclick="copiarTexto($('pnTxt').value).then(()=>{this.textContent='✅ Copiado'})">📋 Copiar</button>
+      <button class="btn sec" onclick="pdfDia($('rdDia').value)">📄 PDF</button>
+      <button class="btn wa" onclick="abrirWa($('pnTxt').value,'')">💬 Enviar por WhatsApp</button></div>`);
+  const upd=()=>{ if($('rdDia').value) $('pnTxt').value=textoDia($('rdDia').value); };
+  $('rdDia').addEventListener('change',upd); upd();
+}
+function pdfDia(d){
+  const D=dadosDia(d), agora=new Date(), tot=a=>a.reduce((s,x)=>s+(x.r.horas||0),0);
+  const k=(t,v)=>`<div class="k"><span>${t}</span><b>${v}</b></div>`;
+  const tab=(tit,a,soma)=> a.length ? `<h2>${tit}${soma?' – '+hm(tot(a)):''}</h2><table><thead><tr><th>Nº</th><th>Nome</th><th>Detalhe</th><th>Horário</th><th class="n">Horas</th><th>Observações</th></tr></thead><tbody>${a.map(x=>`<tr><td>${esc(x.c.num)}</td><td>${esc(x.c.nome)}</td><td>${esc(x.r.tipo==='ausencia'?motAus(x.r)+(x.r.fim&&x.r.fim!==x.r.data?' (até '+dataPT(x.r.fim)+')':''):x.r.tipo==='falta_i'?'Injustificada':x.r.tipo==='falta_j'?'Justificada':nomeTipo(x.r))}</td><td>${esc(perTxt(x.r))}</td><td class="n">${x.r.horas?hm(x.r.horas):''}</td><td>${esc(x.r.obs||'')}</td></tr>`).join('')}</tbody></table>` : '';
+  const corpo = tab('⏱️ Horas extra',D.ext,true)+tab('📅 Sábado trabalhado',D.sab,true)+tab('🏦 Banco de horas +',D.bMais,true)+tab('🏦 Banco de horas −',D.bMenos,true)+tab('❌ Faltas',D.falt,false)+tab('🏖️ Ausências',D.aus,false);
+  const html=`<!DOCTYPE html><html lang="pt-PT"><head><meta charset="UTF-8"><title>Resumo do dia ${dataPT(d)}</title><style>
+    @page{size:A4;margin:14mm}body{font:11px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;color:#1d2433;margin:0}
+    header{display:flex;gap:12px;align-items:center;border-bottom:3px solid #b82d36;padding-bottom:8px;margin-bottom:12px}header img{height:34px}
+    h1{font-size:16px;margin:0}.sub{color:#6b7385}h2{font-size:12px;margin:14px 0 6px}
+    .ks{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.k{border:1px solid #e2e6ee;border-radius:6px;padding:6px 8px;display:grid}.k span{font-size:9px;color:#6b7385;text-transform:uppercase}.k b{font-size:15px}
+    table{width:100%;border-collapse:collapse}th,td{border-bottom:1px solid #e2e6ee;padding:4px 5px;text-align:left;vertical-align:top}th{font-size:9px;color:#6b7385;border-bottom:2px solid #ccc;text-transform:uppercase}
+    td.n,th.n{text-align:right}tr{break-inside:avoid}
+    .ass{display:flex;gap:40px;margin-top:36px}.ass div{flex:1;border-top:1px solid #999;padding-top:4px;color:#6b7385;font-size:10px}
+    footer{margin-top:14px;color:#6b7385;font-size:9px}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  </style></head><body>
+  <header><img src="${LOGO}"><div><h1>Resumo do dia – ${esc(diaLongo(d))}</h1><div class="sub">Parque de Máquinas EFAFLU${D.fer?' · 🎉 Feriado: '+esc(D.fer):''}</div></div></header>
+  <div class="ks">${k('Disponíveis',D.disp+' de '+D.ativos.length)}${k('Horas extra',D.ext.length?hm(tot(D.ext))+' ('+D.ext.length+')':'–')}${k('Sábado / banco +',(D.sab.length||D.bMais.length)?hm(tot(D.sab)+tot(D.bMais)):'–')}${k('Faltas / ausências',(D.falt.length+D.aus.length)||'–')}</div>
+  ${corpo||'<p>Sem registos neste dia.</p>'}
+  ${D.ani.length?'<p>🎂 Aniversário: '+esc(D.ani.map(c=>c.nome).join(', '))+'</p>':''}
+  <div class="ass"><div>Team Leader</div><div>Visto da chefia</div></div>
+  <footer>Gerado a ${dataPT(dLocal(agora))} às ${horaLocal(agora)} · Assiduidade EFAFLU</footer>
+  <script>setTimeout(()=>print(),400)<\/script></body></html>`;
+  const w=window.open('','_blank');
+  if(!w) return aviso('O browser bloqueou a janela do relatório.\nPermite janelas pop-up para esta página e tenta outra vez.');
+  w.document.open(); w.document.write(html); w.document.close();
+}
+
 /* ---------------- PLANO ANUAL DE FÉRIAS ---------------- */
 const ehFerias = r => (r.tipo==='ausencia' && motAus(r)==='Férias') || (temComp(r) && r.compensa==='ferias');
 function diasUteisLista(de, ate){ const out=[]; for(let d=new Date(de+'T12:00'), f=new Date(ate+'T12:00'); d<=f; d.setDate(d.getDate()+1)){ const w=d.getDay(), ds=dLocal(d); if(w>0&&w<6&&!feriado(ds)) out.push(ds); } return out; }
