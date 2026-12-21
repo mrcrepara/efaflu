@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EFAFLU · Manutenção, 5S e Segurança</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#b82d36">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+<style>
+  /* Manutenção preventiva (TPM), auditorias 5S e segurança (quase-acidentes). */
+  :root{
+    --pri:#b82d36; --pri2:#8e1f27; --bg:#f3f5f8; --card:#fff; --txt:#1d2433; --muted:#6b7385; --line:#e2e6ee; --soft:#f7f8fb;
+    --ok:#1e9e5a; --ok-soft:#e5f5ec; --warn:#c27712; --warn-soft:#fbf1e1; --bad:#d64545; --bad-soft:#fbe7e7; --info:#0f8a9c; --info-soft:#e2f3f5;
+    --sab:#7a4fd6; --r:12px;
+    color-scheme:light;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--txt);font-size:15px;line-height:1.45}
+  [hidden]{display:none!important}
+  .band{background:linear-gradient(90deg,var(--pri2),var(--pri));color:#fff}
+  .band .in{max-width:1180px;margin:0 auto;padding:20px 16px 18px;display:flex;flex-wrap:wrap;gap:8px 20px;align-items:flex-end;justify-content:space-between}
+  .band h1{margin:0;font-size:24px;font-weight:700;letter-spacing:-.01em}
+  .band p{margin:2px 0 0;opacity:.85}
+  .band .sync{font-size:13px;opacity:.85}
+  main{max-width:1180px;margin:0 auto;padding:18px 16px 40px;display:grid;gap:18px}
+  h2{font-size:16px;margin:0}
+  .muted{color:var(--muted)}
+  .small{font-size:13px}
+  .num{font-variant-numeric:tabular-nums}
+
+  .kpis{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr))}
+  .kpi{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;display:grid;gap:4px;text-decoration:none;color:inherit;transition:border-color .15s}
+  a.kpi:hover{border-color:var(--pri)}
+  .kpi .k{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;font-weight:600}
+  .kpi .v{font-size:30px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}
+  .kpi .s{font-size:13px;color:var(--muted)}
+  .kpi.ok .v{color:var(--ok)} .kpi.warn .v{color:var(--warn)} .kpi.bad .v{color:var(--bad)}
+  .meter{height:8px;border-radius:99px;background:var(--line);overflow:hidden;display:flex;margin-top:2px}
+  .meter i{display:block;height:100%}
+
+  .grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,22rem),1fr));align-items:start}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px 18px;display:grid;gap:12px;min-width:0}
+  .card-h{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+  .card-h a{font-size:13px;color:var(--pri);text-decoration:none;font-weight:600;white-space:nowrap}
+  .card-h a:hover{text-decoration:underline}
+
+  .alerts{display:grid;gap:8px}
+  .al{display:flex;gap:12px;align-items:center;padding:10px 12px;border-radius:10px;text-decoration:none;color:inherit;border:1px solid transparent}
+  .al:hover{border-color:currentColor}
+  .al .n{font-size:20px;font-weight:700;min-width:2.2rem;text-align:center;font-variant-numeric:tabular-nums}
+  .al .t{flex:1;min-width:0}
+  .al .t b{display:block;font-size:14px}
+  .al .t small{color:var(--muted);font-size:12.5px}
+  .al .go{font-size:13px;opacity:.7}
+  .al.bad{background:var(--bad-soft);color:var(--bad)} .al.warn{background:var(--warn-soft);color:var(--warn)} .al.info{background:var(--info-soft);color:var(--info)}
+  .al .t b, .al .t small{color:var(--txt)}
+  .allgood{padding:14px;border-radius:10px;background:var(--ok-soft);color:var(--ok);font-weight:600}
+
+  .who{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+  .who li{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid var(--line);font-size:14px}
+  .who li:last-child{border-bottom:0}
+  .tag{display:inline-block;color:#fff;font-size:11.5px;font-weight:600;padding:2px 8px;border-radius:99px;white-space:nowrap}
+
+  .legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12.5px;color:var(--muted)}
+  .legend span{display:inline-flex;align-items:center;gap:6px}
+  .sw{width:10px;height:10px;border-radius:2px;display:inline-block}
+  .cols svg{width:100%;height:auto;display:block}
+  .cols text{font-size:13px;fill:var(--muted);font-family:inherit}
+
+  .mod{display:grid;gap:10px}
+  .mod .row{display:flex;justify-content:space-between;gap:10px;font-size:14px;border-bottom:1px solid var(--line);padding-bottom:6px}
+  .mod .row:last-child{border-bottom:0}
+  .mod .row b{font-variant-numeric:tabular-nums}
+  .big{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1}
+
+  .hoje-sum{font-size:15px;line-height:1.5}
+  .hoje-sum b{font-variant-numeric:tabular-nums}
+  .hl{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+  .hl li{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
+  .hl li:last-child{border-bottom:0}
+  .hl .ic{width:1.6rem;text-align:center;flex:none}
+  .hl .tx{flex:1;min-width:0}
+  .hl .tx small{display:block;color:var(--muted);font-size:12.5px}
+  .hl a{color:inherit;text-decoration:none}
+  .hl a:hover b{color:var(--pri)}
+  /* Login */
+  .login{position:fixed;inset:0;z-index:950;background:var(--pri);display:flex;align-items:center;justify-content:center;padding:16px}
+  .login form{background:#fff;border-radius:14px;padding:26px;width:100%;max-width:380px;display:grid;gap:12px;box-shadow:0 20px 50px rgba(0,0,0,.25)}
+  .login img{width:64px;height:64px;border-radius:12px;margin:0 auto}
+  .login h2{text-align:center;font-size:20px}
+  .login p{margin:0;text-align:center;color:var(--muted);font-size:14px}
+  .login label{display:grid;gap:4px;font-size:13px;color:var(--muted)}
+  .login input{font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:8px}
+  .btn{font:inherit;font-weight:600;padding:10px 14px;border-radius:8px;border:1px solid var(--pri);background:var(--pri);color:#fff;cursor:pointer}
+  .link{background:none;border:0;color:var(--pri);font:inherit;font-size:13px;cursor:pointer;padding:0}
+  .err{color:var(--bad);font-size:13.5px;min-height:1em;text-align:center}
+  a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid var(--pri);outline-offset:2px}
+  @media print{.band{background:#fff;color:#000}.login{display:none!important}}
+  /* Manutenção preventiva · 5S · Segurança */
+  .band .ctl{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .btn.wht{background:#fff;color:var(--pri);border-color:#fff;padding:7px 12px}
+  .btn.sm{padding:5px 10px;font-size:13px}
+  .btn.sec{background:#fff;color:var(--pri)}
+  .btn.ok{background:var(--ok);border-color:var(--ok)}
+  .tabs{display:flex;gap:6px;flex-wrap:wrap}
+  .tab{font:inherit;font-weight:600;padding:9px 14px;border-radius:10px;border:1px solid var(--line);background:#fff;color:var(--txt);cursor:pointer}
+  .tab[aria-selected=true]{background:var(--pri);color:#fff;border-color:var(--pri)}
+  .tab .bdg{display:inline-block;min-width:18px;padding:0 6px;margin-left:6px;border-radius:99px;background:var(--bad);color:#fff;font-size:12px;line-height:18px;text-align:center}
+  .tab[aria-selected=true] .bdg{background:#fff;color:var(--pri)}
+  .grid2{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,26rem),1fr))}
+  .grid2>.card{align-content:start}
+  .frm{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end}
+  .frm label{display:grid;gap:3px;font-size:12.5px;color:var(--muted);font-weight:600}
+  .frm input,.frm select,.frm textarea{font:inherit;font-size:14px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;color:var(--txt);background:#fff;min-width:0}
+  .frm textarea{min-height:60px;width:100%}
+  .frm .w{flex:1;min-width:200px}
+  table.t{width:100%;border-collapse:collapse;font-size:14px}
+  table.t th{text-align:left;font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;font-weight:600;padding:6px 8px;border-bottom:1px solid var(--line)}
+  table.t td{padding:8px;border-bottom:1px solid var(--line);vertical-align:middle}
+  table.t td.n,table.t th.n{text-align:right;font-variant-numeric:tabular-nums}
+  .tw{overflow:auto}
+  .st{display:inline-block;font-size:12px;font-weight:700;padding:3px 9px;border-radius:99px;white-space:nowrap}
+  .st.ok{background:var(--ok-soft);color:var(--ok)} .st.warn{background:var(--warn-soft);color:var(--warn)} .st.bad{background:var(--bad-soft);color:var(--bad)} .st.info{background:var(--info-soft);color:var(--info)} .st.mut{background:#eef1f6;color:var(--muted)}
+  .ic{background:none;border:0;cursor:pointer;font-size:16px;padding:3px}
+  .sub{display:block;font-size:12.5px;color:var(--muted)}
+  .q5{display:grid;gap:10px}
+  .q5 fieldset{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:0}
+  .q5 legend{font-weight:700;padding:0 6px}
+  .qq{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:5px 0;border-bottom:1px dashed var(--line);font-size:14px}
+  .qq:last-child{border-bottom:0}
+  .sc{display:flex;gap:4px;flex:none}
+  .sc button{font:inherit;width:34px;height:32px;border-radius:8px;border:1px solid var(--line);background:#fff;cursor:pointer;font-weight:700}
+  .sc button[aria-pressed=true]{color:#fff;border-color:transparent}
+  .bars{display:grid;gap:6px}
+  .br{display:grid;grid-template-columns:minmax(90px,150px) 1fr 52px;gap:8px;align-items:center;font-size:13.5px}
+  .br .tr{height:12px;background:#eef1f6;border-radius:99px;overflow:hidden}.br .tr i{display:block;height:100%;border-radius:99px}
+  .br .v{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+  .vazio{color:var(--muted);padding:10px 0}
+  .nota{margin:0;line-height:1.6}
+  dialog{border:0;border-radius:14px;padding:0;box-shadow:0 20px 50px rgba(0,0,0,.3);max-width:min(760px,96vw);width:100%}
+  .dlg{padding:18px 20px;display:grid;gap:12px}.dlg h3{margin:0}
+  .dlg .bts{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+  @media print{.noprint,.efa-side,.efa-top{display:none!important}body{background:#fff}}
+</style>
+</head>
+<body>
+
+<div class="band"><div class="in">
+  <div>
+    <h1 id="titulo">🛠️ Manutenção, 5S e Segurança</h1>
+    <p>Manutenção preventiva das máquinas, auditorias 5S e registo de quase-acidentes</p>
+  </div>
+  <div class="sync" id="sync">A ligar…</div>
+</div></div>
+
+<main id="app" hidden>
+  <nav class="tabs noprint" role="tablist">
+    <button class="tab" data-tab="tpm" aria-selected="true">🛠️ Manutenção preventiva<span class="bdg" id="b-tpm" hidden></span></button>
+    <button class="tab" data-tab="s5" aria-selected="false">🧹 Auditorias 5S</button>
+    <button class="tab" data-tab="seg" aria-selected="false">⚠️ Segurança<span class="bdg" id="b-seg" hidden></span></button>
+  </nav>
+
+  <!-- ================= MANUTENÇÃO PREVENTIVA ================= -->
+  <section data-panel="tpm" style="display:grid;gap:16px">
+    <div class="kpis" id="tpmK"></div>
+    <section class="card">
+      <div class="card-h"><h2>📋 O que há para fazer</h2>
+        <div class="frm noprint"><select id="tpmFMaq"><option value="">Todas as máquinas</option></select>
+          <select id="tpmFEst"><option value="pend">Em atraso e para hoje</option><option value="">Todas as tarefas</option></select></div></div>
+      <div class="tw" id="tpmLista"></div>
+    </section>
+    <section class="card noprint dono">
+      <div class="card-h"><h2>➕ Plano de manutenção</h2><button class="btn sm sec" type="button" id="tpmFolha">🖨️ Folha mensal p/ máquina</button></div>
+      <p class="muted small" style="margin:0">Junta as tarefas de cada máquina e de quanto em quanto tempo se fazem. Usa <b>Sugerir tarefas</b> para começar com as tarefas típicas.</p>
+      <form class="frm" id="tpmForm">
+        <label>Máquina<select id="tpmMaq" required></select></label>
+        <label class="w">Tarefa<input id="tpmTar" required placeholder="ex.: Verificar nível de óleo hidráulico"></label>
+        <label>Frequência<select id="tpmFreq">
+          <option value="1">Diária</option><option value="7" selected>Semanal</option><option value="30">Mensal</option>
+          <option value="90">Trimestral</option><option value="180">Semestral</option><option value="365">Anual</option></select></label>
+        <label>Quem faz<select id="tpmQuem"><option value="op">Operador</option><option value="man">Manutenção</option><option value="ext">Empresa externa</option></select></label>
+        <button class="btn" type="submit">➕ Juntar</button>
+        <button class="btn sec" type="button" id="tpmSug">💡 Sugerir tarefas</button>
+      </form>
+      <div class="tw" id="tpmPlano"></div>
+    </section>
+  </section>
+
+  <!-- ================= 5S ================= -->
+  <section data-panel="s5" style="display:grid;gap:16px" hidden>
+    <div class="kpis" id="s5K"></div>
+    <div class="grid2">
+      <section class="card"><div class="card-h"><h2>📊 Última auditoria por zona</h2></div><div id="s5Zonas"></div></section>
+      <section class="card"><div class="card-h"><h2>📈 Evolução (média de todas as zonas)</h2></div><div id="s5Evo"></div></section>
+    </div>
+    <section class="card">
+      <div class="card-h"><h2>🗂️ Auditorias feitas</h2><button class="btn sm dono noprint" type="button" id="s5Nova">➕ Nova auditoria</button></div>
+      <div class="tw" id="s5Lista"></div>
+    </section>
+    <section class="card noprint dono">
+      <div class="card-h"><h2>📍 Zonas a auditar</h2></div>
+      <form class="frm" id="s5ZForm">
+        <label class="w">Zona<input id="s5ZNome" required placeholder="ex.: Zona CNC, Armazém de ferramentas, Bancada de montagem"></label>
+        <label>Responsável<select id="s5ZResp"><option value="">—</option></select></label>
+        <button class="btn" type="submit">➕ Juntar</button>
+      </form>
+      <div id="s5ZLista"></div>
+    </section>
+  </section>
+
+  <!-- ================= SEGURANÇA ================= -->
+  <section data-panel="seg" style="display:grid;gap:16px" hidden>
+    <div class="kpis" id="segK"></div>
+    <div class="grid2">
+      <section class="card"><div class="card-h"><h2>🔺 Pirâmide de segurança (este ano)</h2></div>
+        <p class="muted small" style="margin:0">Por cada acidente há muitos quase-acidentes antes. Registá-los e corrigi-los é o que evita o acidente.</p>
+        <div id="segPir"></div></section>
+      <section class="card"><div class="card-h"><h2>🛠️ Ações por fechar</h2></div><div id="segAcoes"></div></section>
+    </div>
+    <section class="card">
+      <div class="card-h"><h2>📒 Ocorrências</h2><button class="btn sm dono noprint" type="button" id="segNova">➕ Registar ocorrência</button></div>
+      <div class="tw" id="segLista"></div>
+    </section>
+  </section>
+</main>
+
+<dialog id="dlgS5"><form method="dialog" class="dlg" id="s5Form">
+  <h3>🧹 Auditoria 5S</h3>
+  <div class="frm">
+    <label class="w">Zona<select id="s5AZona" required></select></label>
+    <label>Data<input type="date" id="s5AData" required></label>
+  </div>
+  <p class="muted small" style="margin:0">Pontua cada pergunta de 0 a 4: <b>0</b> nada feito · <b>1</b> fraco · <b>2</b> razoável · <b>3</b> bom · <b>4</b> excelente.</p>
+  <div class="q5" id="s5Q"></div>
+  <div class="frm"><label class="w">Ações a fazer / observações<textarea id="s5AObs" placeholder="ex.: Etiquetar prateleiras das fresas; retirar peças sucatadas do corredor"></textarea></label></div>
+  <div class="bts"><b id="s5ATot" style="margin-right:auto;align-self:center"></b><button class="btn sec" value="cancel" formnovalidate>Cancelar</button><button class="btn" id="s5AOk" value="ok">💾 Guardar auditoria</button></div>
+</form></dialog>
+
+<dialog id="dlgSeg"><form method="dialog" class="dlg" id="segForm">
+  <h3 id="segTit">⚠️ Registar ocorrência</h3>
+  <div class="frm">
+    <label>Data<input type="date" id="sgData" required></label>
+    <label>Hora<input type="time" id="sgHora"></label>
+    <label class="w">Tipo<select id="sgTipo"></select></label>
+  </div>
+  <div class="frm">
+    <label class="w">Local / máquina<input id="sgLocal" list="sgLocais" placeholder="ex.: Torno CNC Akira, corredor do armazém"><datalist id="sgLocais"></datalist></label>
+    <label>Pessoa envolvida<select id="sgCol"><option value="">— ninguém / não se aplica</option></select></label>
+  </div>
+  <div class="frm"><label class="w">O que aconteceu<textarea id="sgDesc" required placeholder="ex.: Chave de aperto caiu da bancada e quase atingiu o pé do operador"></textarea></label></div>
+  <div class="frm"><label class="w">Causa provável<input id="sgCausa" placeholder="ex.: Bancada sem rebordo, ferramentas soltas"></label></div>
+  <div class="frm">
+    <label class="w">Ação para corrigir<input id="sgAcao" placeholder="ex.: Pôr suporte magnético para ferramentas"></label>
+    <label>Prazo<input type="date" id="sgPrazo"></label>
+    <label>Estado<select id="sgEst"><option value="aberta">Aberta</option><option value="fechada">Fechada</option></select></label>
+  </div>
+  <div class="bts"><button class="btn sec" type="button" id="sgDel" hidden style="margin-right:auto;color:var(--bad);border-color:var(--bad)">🗑️ Apagar</button><button class="btn sec" value="cancel" formnovalidate>Cancelar</button><button class="btn" id="sgOk" value="ok">💾 Guardar</button></div>
+</form></dialog>
+
+<div class="login" id="login" hidden>
+  <form id="fLogin" autocomplete="on">
+    <img src="icon-192.png" alt="EFAFLU">
+    <h2>Parque de Máquinas EFAFLU</h2>
+    <p>Entra com a mesma conta da assiduidade.</p>
+    <label>Email<input id="lEmail" type="email" autocomplete="username" required></label>
+    <label>Palavra-passe<input id="lPass" type="password" autocomplete="current-password" required></label>
+    <div class="err" id="lErr" role="alert"></div>
+    <button class="btn" type="submit" id="lBtn">Entrar</button>
+    <button class="link" type="button" id="lForgot">Esqueci-me da palavra-passe</button>
+  </form>
+</div>
+
+<script>
+(function(){
+const FIREBASE_CONFIG={
+  apiKey:"AIzaSyAMzVccxOAb03gJ9LV7C1F03TWLKZtWaP8",
+  authDomain:"efaflu-assiduidade.firebaseapp.com",
+  projectId:"efaflu-assiduidade",
+  storageBucket:"efaflu-assiduidade.firebasestorage.app",
+  messagingSenderId:"282508571679",
+  appId:"1:282508571679:web:e72894bc6a45216400912a"
+};
+const DONO="ratonline1976@gmail.com", ARMAZEM=["armazem@efaflu.pt"];
+const $=id=>document.getElementById(id);
+const nf=new Intl.NumberFormat("pt-PT",{maximumFractionDigits:1});
+const p0=x=>x==null||!isFinite(x)?"—":Math.round(x*100)+"%";
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const pad=n=>String(n).padStart(2,"0");
+const dLocal=d=>d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
+const HOJE=dLocal(new Date());
+const dPT=d=>d?d.split("-").reverse().join("/"):"";
+const somaDias=(d,k)=>{const x=new Date(d+"T12:00");x.setDate(x.getDate()+k);return dLocal(x);};
+const diasEntre=(a,b)=>Math.round((new Date(b+"T12:00")-new Date(a+"T12:00"))/864e5);
+const primeiro=n=>String(n||"").trim().split(/\s+/)[0];
+const corPct=v=>v==null?"var(--line)":v>=.8?"var(--ok)":v>=.6?"var(--warn)":"var(--bad)";
+const clsPct=v=>v==null?"":v>=.8?"ok":v>=.6?"warn":"bad";
+
+// ---------- Feriados (para as tarefas diárias saltarem fins de semana e feriados) ----------
+const pascoa=y=>{const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),mes=Math.floor((h+l-7*m+114)/31),dia=((h+l-7*m+114)%31)+1;return new Date(y,mes-1,dia,12);};
+let ferCache={};
+const feriados=y=>{if(ferCache[y])return ferCache[y];const F={},fx=md=>F[y+"-"+md]=1,rel=k=>{const d=pascoa(y);d.setDate(d.getDate()+k);F[dLocal(d)]=1;};
+  ["01-01","04-25","05-01","06-10","08-15","10-05","11-01","12-01","12-08","12-25"].forEach(fx);rel(-2);rel(0);rel(60);
+  const g=doc("geral");if(g.carnaval)rel(-47);if(g.municipal)fx(g.municipal);return ferCache[y]=F;};
+const util=ds=>{const w=new Date(ds+"T12:00").getDay();return w>0&&w<6&&!feriados(+ds.slice(0,4))[ds];};
+const proxUtil=ds=>{let d=ds;while(!util(d))d=somaDias(d,1);return d;};
+
+const D={colabs:[],maquinas:[],cfg:[]};
+let carregou=new Set(), isDono=false, db=null, meuEmail="";
+const doc=id=>D.cfg.find(x=>x.id===id)||{};
+const nomeCol=id=>(D.colabs.find(c=>c.id===id)||{}).nome||"";
+const colsAtivos=()=>D.colabs.filter(c=>c.ativo!==false).sort((a,b)=>String(a.num).localeCompare(String(b.num),"pt",{numeric:true}));
+const maqsAtivas=()=>D.maquinas.filter(m=>m.ativa!==false).sort((a,b)=>String(a.codigo||a.nome).localeCompare(String(b.codigo||b.nome),"pt",{numeric:true}));
+const nomeMaq=id=>{const m=D.maquinas.find(x=>x.id===id);return m?(m.codigo?m.codigo+" – ":"")+m.nome:"(máquina apagada)";};
+
+async function gravar(id,obj){
+  try{ await db.collection("assid_config").doc(id).set(obj,{merge:true}); return true; }
+  catch(e){ alert("Não foi possível guardar ("+(e.code||e.message)+")."); return false; }
+}
+const APAGAR=()=>firebase.firestore.FieldValue.delete();
+const kpi=(k,v,s,cls)=>`<div class="kpi ${cls||""}"><span class="k">${k}</span><span class="v">${v}</span><span class="s">${s||""}</span></div>`;
+
+/* ======================= MANUTENÇÃO PREVENTIVA ======================= */
+const FREQ={1:"Diária",7:"Semanal",30:"Mensal",90:"Trimestral",180:"Semestral",365:"Anual"};
+const QUEM={op:"Operador",man:"Manutenção",ext:"Externa"};
+const SUG=[
+  [1,"op","Limpar a máquina e a zona (aparas, óleo, refrigerante)"],
+  [1,"op","Verificar nível do óleo de lubrificação"],
+  [1,"op","Verificar nível e estado do refrigerante"],
+  [1,"op","Verificar fugas de óleo, ar ou refrigerante"],
+  [1,"op","Testar paragem de emergência e proteções"],
+  [7,"op","Limpar grelhas e filtro do depósito de refrigerante"],
+  [7,"op","Verificar pressão do ar comprimido"],
+  [7,"op","Lubrificar pontos de lubrificação manual"],
+  [30,"man","Verificar folgas e aperto de fixações"],
+  [30,"man","Verificar estado de correias e mangueiras"],
+  [30,"man","Limpar filtros e ventiladores do armário elétrico"],
+  [180,"man","Verificar ligações elétricas e aperto de bornes"],
+  [365,"man","Mudar óleo hidráulico e filtros"]
+];
+const tarefas=()=>Object.entries(doc("tpm").tar||{}).map(([id,t])=>({id,...t})).filter(t=>t&&t.tarefa)
+  .sort((a,b)=>nomeMaq(a.maqId).localeCompare(nomeMaq(b.maqId),"pt",{numeric:true})||(a.freq-b.freq)||String(a.tarefa).localeCompare(b.tarefa));
+const registos=()=>D.cfg.filter(x=>x.id.startsWith("tpm_reg_")).flatMap(x=>Object.entries(x.r||{}).map(([id,r])=>({id,ano:x.id.slice(8),...r}))).filter(r=>r&&r.t&&r.d);
+function estadoTarefa(t,R){
+  const rs=R.filter(r=>r.t===t.id), ult=rs.reduce((m,r)=>r.d>m?r.d:m,"");
+  // Tarefa nova: diárias e semanais começam logo; as mensais ou mais espaçadas ficam para daqui a um mês
+  let prox = ult ? somaDias(ult,+t.freq||7) : ((+t.freq||7)>=30 ? somaDias(t.desde||HOJE,30) : (t.desde||HOJE));
+  if(+t.freq===1) prox=proxUtil(prox);
+  const atraso=diasEntre(prox,HOJE), hojeFeito=rs.find(r=>r.d===HOJE);
+  const est = hojeFeito ? "feito" : atraso>0 ? "atraso" : atraso===0 ? "hoje" : "ok";
+  return {ult, prox, atraso, est, hojeFeito, n:rs.length};
+}
+function renderTPM(){
+  const T=tarefas(), R=registos(), E=T.map(t=>({t,...estadoTarefa(t,R)}));
+  const atr=E.filter(x=>x.est==="atraso"), hj=E.filter(x=>x.est==="hoje"), mes=HOJE.slice(0,7);
+  const feitasMes=R.filter(r=>r.d.startsWith(mes)).length, cump=E.length?(E.length-atr.length)/E.length:null;
+  $("b-tpm").textContent=atr.length; $("b-tpm").hidden=!atr.length;
+  $("tpmK").innerHTML=[
+    kpi("Cumprimento do plano",p0(cump),E.length?nf.format(E.length-atr.length)+" de "+nf.format(E.length)+" tarefas em dia":"Ainda sem plano",clsPct(cump)),
+    kpi("Em atraso",nf.format(atr.length),atr.length?"a mais atrasada: "+Math.max(...atr.map(x=>x.atraso))+" dias":"nada em atraso",atr.length?"bad":"ok"),
+    kpi("Para fazer hoje",nf.format(hj.length),hj.length?"tarefas com prazo hoje":"nada para hoje",hj.length?"warn":""),
+    kpi("Feitas este mês",nf.format(feitasMes),"registos de manutenção")
+  ].join("");
+  // filtros
+  const sel=$("tpmFMaq"), v=sel.value, maqsT=[...new Set(T.map(t=>t.maqId))];
+  sel.innerHTML='<option value="">Todas as máquinas</option>'+maqsT.map(id=>`<option value="${id}">${esc(nomeMaq(id))}</option>`).join(""); sel.value=maqsT.includes(v)?v:"";
+  const fm=sel.value, fe=$("tpmFEst").value;
+  const L=E.filter(x=>(!fm||x.t.maqId===fm)&&(!fe||x.est==="atraso"||x.est==="hoje"||x.est==="feito")).sort((a,b)=>b.atraso-a.atraso);
+  const stH=x=>x.est==="feito"?'<span class="st ok">✓ feito hoje</span>':x.est==="atraso"?`<span class="st bad">${x.atraso} dia${x.atraso>1?"s":""} em atraso</span>`:x.est==="hoje"?'<span class="st warn">fazer hoje</span>':`<span class="st mut">daqui a ${-x.atraso} dia${x.atraso<-1?"s":""}</span>`;
+  $("tpmLista").innerHTML=!T.length?`<p class="vazio">Ainda não há tarefas no plano.${isDono?" Junta-as em baixo, em <b>Plano de manutenção</b>.":""}</p>`
+    :!L.length?'<p class="vazio">✅ Nada em atraso nem para hoje.</p>'
+    :`<table class="t"><thead><tr><th>Máquina</th><th>Tarefa</th><th>Freq.</th><th>Última vez</th><th>Estado</th><th></th></tr></thead><tbody>${L.map(x=>`<tr>
+      <td>${esc(nomeMaq(x.t.maqId))}</td><td>${esc(x.t.tarefa)}<span class="sub">${QUEM[x.t.quem]||""}</span></td><td>${FREQ[x.t.freq]||x.t.freq+" d"}</td>
+      <td>${x.ult?dPT(x.ult):"nunca"}</td><td>${stH(x)}</td>
+      <td class="n">${isDono?(x.hojeFeito?`<button class="btn sm sec" data-undo="${x.hojeFeito.id}" data-ano="${x.hojeFeito.ano}">↶ Desfazer</button>`:`<button class="btn sm ok" data-feito="${x.t.id}">✓ Feito</button>`):""}</td></tr>`).join("")}</tbody></table>`;
+  // plano
+  if(isDono){
+    const ms=maqsAtivas(), sm=$("tpmMaq"), vm=sm.value;
+    sm.innerHTML=ms.map(m=>`<option value="${m.id}">${esc((m.codigo?m.codigo+" – ":"")+m.nome)}</option>`).join("")||'<option value="">(regista primeiro as máquinas)</option>'; if(ms.some(m=>m.id===vm)) sm.value=vm;
+    $("tpmPlano").innerHTML=T.length?`<table class="t"><thead><tr><th>Máquina</th><th>Tarefa</th><th>Freq.</th><th>Quem</th><th class="n">Feita</th><th></th></tr></thead><tbody>${E.map(x=>`<tr><td>${esc(nomeMaq(x.t.maqId))}</td><td>${esc(x.t.tarefa)}</td><td>${FREQ[x.t.freq]||x.t.freq+" d"}</td><td>${QUEM[x.t.quem]||""}</td><td class="n">${x.n}×</td><td class="n"><button class="ic" title="Tirar do plano" data-deltar="${x.t.id}">🗑️</button></td></tr>`).join("")}</tbody></table>`:"";
+  }
+}
+$("tpmFMaq").onchange=renderTPM; $("tpmFEst").onchange=renderTPM;
+$("tpmLista").addEventListener("click",async e=>{
+  const b=e.target.closest("button"); if(!b) return;
+  if(b.dataset.feito){ b.disabled=true; const ano=HOJE.slice(0,4);
+    await gravar("tpm_reg_"+ano,{r:{[uid()]:{t:b.dataset.feito,d:HOJE,por:meuEmail,em:new Date().toISOString()}}}); }
+  if(b.dataset.undo){ b.disabled=true; await gravar("tpm_reg_"+b.dataset.ano,{r:{[b.dataset.undo]:APAGAR()}}); }
+});
+$("tpmForm").addEventListener("submit",async e=>{
+  e.preventDefault(); const maqId=$("tpmMaq").value, tarefa=$("tpmTar").value.trim(); if(!maqId||!tarefa) return;
+  if(await gravar("tpm",{tar:{[uid()]:{maqId,tarefa,freq:+$("tpmFreq").value,quem:$("tpmQuem").value,desde:HOJE}}})) $("tpmTar").value="";
+});
+$("tpmSug").onclick=async()=>{
+  const maqId=$("tpmMaq").value; if(!maqId) return;
+  const ex=tarefas().filter(t=>t.maqId===maqId).map(t=>t.tarefa.toLowerCase()), novas={};
+  SUG.filter(s=>!ex.includes(s[2].toLowerCase())).forEach(([freq,quem,tarefa])=>novas[uid()+Math.random().toString(36).slice(2,4)]={maqId,tarefa,freq,quem,desde:HOJE});
+  if(!Object.keys(novas).length){alert("Esta máquina já tem as tarefas típicas.");return;}
+  if(confirm("Juntar "+Object.keys(novas).length+" tarefas típicas à máquina "+nomeMaq(maqId)+"?\nDepois podes apagar as que não se aplicam.")) gravar("tpm",{tar:novas});
+};
+$("tpmPlano").addEventListener("click",e=>{
+  const b=e.target.closest("[data-deltar]"); if(!b) return; const t=tarefas().find(x=>x.id===b.dataset.deltar);
+  if(t&&confirm('Tirar do plano "'+t.tarefa+'"?')) gravar("tpm",{tar:{[t.id]:APAGAR()}});
+});
+// Folha mensal para afixar na máquina: tarefas × dias do mês
+$("tpmFolha").onclick=()=>{
+  const maqId=$("tpmMaq").value, T=tarefas().filter(t=>t.maqId===maqId);
+  if(!T.length){alert("Esta máquina ainda não tem tarefas no plano.");return;}
+  const m=HOJE.slice(0,7), n=new Date(+m.slice(0,4),+m.slice(5,7),0).getDate(), mesN=new Date(m+"-15T12:00").toLocaleDateString("pt-PT",{month:"long",year:"numeric"});
+  const dias=[...Array(n)].map((_,i)=>m+"-"+pad(i+1));
+  const html=`<!DOCTYPE html><html lang="pt-PT"><head><meta charset="UTF-8"><title>Manutenção – ${esc(nomeMaq(maqId))}</title><style>
+    @page{size:A4 landscape;margin:8mm}body{font:10px system-ui,"Segoe UI",sans-serif;color:#1d2433;margin:0}
+    h1{font-size:16px;margin:0 0 2px}.sub{color:#666;margin-bottom:8px}
+    table{border-collapse:collapse;width:100%}th,td{border:1px solid #999;padding:3px 2px;text-align:center}
+    td.t{text-align:left;padding:3px 5px;white-space:nowrap}th.f,td.f{width:22px}.x{background:#ddd}
+    .ass{display:flex;gap:30px;margin-top:14px}.ass div{flex:1;border-top:1px solid #999;padding-top:3px;color:#666}
+    *{-webkit-print-color-adjust:exact;print-color-adjust:exact}</style></head><body>
+    <h1>🛠️ Manutenção preventiva – ${esc(nomeMaq(maqId))}</h1><div class="sub">${esc(mesN.charAt(0).toUpperCase()+mesN.slice(1))} · Parque de Máquinas EFAFLU · marca ✓ quando fizeres, ✗ se houver problema (e avisa o Team Leader)</div>
+    <table><thead><tr><th style="text-align:left">Tarefa</th><th>Freq.</th>${dias.map(d=>`<th class="f${util(d)?"":" x"}">${+d.slice(8)}</th>`).join("")}</tr></thead><tbody>
+    ${T.map(t=>`<tr><td class="t">${esc(t.tarefa)}</td><td>${FREQ[t.freq]||""}</td>${dias.map(d=>`<td class="f${(+t.freq===1&&!util(d))?" x":""}"></td>`).join("")}</tr>`).join("")}
+    <tr><td class="t"><b>Rubrica do operador</b></td><td></td>${dias.map(d=>`<td class="f${util(d)?"":" x"}"></td>`).join("")}</tr></tbody></table>
+    <div class="ass"><div>Team Leader</div><div>Observações</div></div>
+    <script>setTimeout(()=>print(),300)<\/script></body></html>`;
+  const w=window.open("","_blank"); if(!w){alert("O browser bloqueou a janela. Permite pop-ups para esta página.");return;}
+  w.document.open(); w.document.write(html); w.document.close();
+};
+
+/* ======================= 5S ======================= */
+const S5=[
+  {s:"1S · Separar",c:"#d64545",q:["Só está na zona o material necessário ao trabalho","Não há sucata, peças velhas ou ferramentas sem uso","O que não é preciso está identificado (etiqueta vermelha)","Corredores, saídas e extintores estão livres"]},
+  {s:"2S · Arrumar",c:"#e0a33a",q:["Cada coisa tem um lugar definido e identificado","As ferramentas estão no seu lugar (quadro sombra)","Os materiais são fáceis de encontrar e de tirar","As marcações no chão estão visíveis e respeitadas"]},
+  {s:"3S · Limpar",c:"#1e9e5a",q:["Chão e máquinas limpos (sem aparas, óleo ou água)","Há material de limpeza disponível e arrumado","As fontes de sujidade estão identificadas e controladas","As máquinas são limpas segundo o plano"]},
+  {s:"4S · Normalizar",c:"#0f8a9c",q:["Há fotos ou normas do estado padrão da zona","Etiquetas e identificações estão em bom estado","Instruções de trabalho visíveis e atualizadas","O quadro da zona está atualizado"]},
+  {s:"5S · Manter",c:"#6b4fbb",q:["As auditorias 5S são feitas com regularidade","As ações das auditorias anteriores foram feitas","A equipa cumpre as regras sem ser lembrada","Os EPI são usados corretamente"]}
+];
+const zonas=()=>Object.entries(doc("s5").zonas||{}).map(([id,z])=>({id,...z})).filter(z=>z&&z.nome).sort((a,b)=>a.nome.localeCompare(b.nome,"pt"));
+const auds=()=>Object.entries(doc("s5").aud||{}).map(([id,a])=>({id,...a})).filter(a=>a&&a.d&&Array.isArray(a.n)).sort((a,b)=>b.d.localeCompare(a.d));
+const pctAud=a=>a.n.reduce((s,v)=>s+(+v||0),0)/(a.n.length*4);
+const pctS=(a,i)=>a.n.slice(i*4,i*4+4).reduce((s,v)=>s+(+v||0),0)/16;
+function renderS5(){
+  const Z=zonas(), A=auds(), mes=HOJE.slice(0,7);
+  const ult=Z.map(z=>({z,a:A.find(a=>a.zona===z.id)})), com=ult.filter(x=>x.a);
+  const media=com.length?com.reduce((s,x)=>s+pctAud(x.a),0)/com.length:null;
+  const mesF=new Set(A.filter(a=>a.d.startsWith(mes)).map(a=>a.zona)).size;
+  const srt=com.slice().sort((a,b)=>pctAud(b.a)-pctAud(a.a));
+  $("s5K").innerHTML=[
+    kpi("Média 5S",p0(media),com.length?"última auditoria de "+com.length+" zona(s)":"Ainda sem auditorias",clsPct(media)),
+    kpi("Auditadas este mês",nf.format(mesF)+" de "+nf.format(Z.length),"zonas",Z.length&&mesF<Z.length?"warn":"ok"),
+    kpi("Melhor zona",srt.length?p0(pctAud(srt[0].a)):"—",srt.length?esc(srt[0].z.nome):"",srt.length?clsPct(pctAud(srt[0].a)):""),
+    kpi("Zona a melhorar",srt.length>1?p0(pctAud(srt[srt.length-1].a)):"—",srt.length>1?esc(srt[srt.length-1].z.nome):"",srt.length>1?clsPct(pctAud(srt[srt.length-1].a)):"")
+  ].join("");
+  $("s5Zonas").innerHTML=!Z.length?`<p class="vazio">Ainda não há zonas.${isDono?" Junta-as em baixo.":""}</p>`:ult.map(x=>{
+    if(!x.a) return `<p style="margin:6px 0"><b>${esc(x.z.nome)}</b> <span class="st mut">sem auditoria</span></p>`;
+    const t=pctAud(x.a);
+    return `<div style="margin:6px 0 12px"><div style="display:flex;justify-content:space-between;gap:8px"><b>${esc(x.z.nome)}</b><span><span class="muted small">${dPT(x.a.d)}</span> <span class="st ${clsPct(t)}">${p0(t)}</span></span></div>
+      <div class="bars" style="margin-top:6px">${S5.map((s,i)=>{const v=pctS(x.a,i);return `<div class="br"><span>${s.s}</span><span class="tr"><i style="width:${v*100}%;background:${corPct(v)}"></i></span><span class="v">${p0(v)}</span></div>`;}).join("")}</div></div>`;}).join("");
+  // evolução: média mensal dos últimos 6 meses
+  const meses=[...Array(6)].map((_,i)=>{const d=new Date(mes+"-15T12:00");d.setMonth(d.getMonth()-5+i);return dLocal(d).slice(0,7);});
+  $("s5Evo").innerHTML=`<div class="bars">${meses.map(m=>{const am=A.filter(a=>a.d.startsWith(m));const v=am.length?am.reduce((s,a)=>s+pctAud(a),0)/am.length:null;
+    return `<div class="br"><span>${new Date(m+"-15T12:00").toLocaleDateString("pt-PT",{month:"short",year:"2-digit"})}</span><span class="tr"><i style="width:${(v||0)*100}%;background:${corPct(v)}"></i></span><span class="v">${v==null?"—":p0(v)}</span></div>`;}).join("")}</div>
+    <p class="muted small" style="margin:8px 0 0">Verde a partir de 80% · laranja de 60% a 79% · vermelho abaixo de 60%.</p>`;
+  $("s5Lista").innerHTML=A.length?`<table class="t"><thead><tr><th>Data</th><th>Zona</th>${S5.map(s=>`<th class="n">${s.s.slice(0,2)}</th>`).join("")}<th class="n">Total</th><th>Ações / observações</th><th></th></tr></thead><tbody>${A.slice(0,60).map(a=>`<tr>
+    <td>${dPT(a.d)}</td><td>${esc((Z.find(z=>z.id===a.zona)||{}).nome||"(zona apagada)")}</td>${S5.map((s,i)=>`<td class="n">${p0(pctS(a,i))}</td>`).join("")}
+    <td class="n"><span class="st ${clsPct(pctAud(a))}">${p0(pctAud(a))}</span></td><td style="max-width:320px">${esc(a.obs||"")}</td>
+    <td class="n">${isDono?`<button class="ic" data-delaud="${a.id}" title="Apagar">🗑️</button>`:""}</td></tr>`).join("")}</tbody></table>`:'<p class="vazio">Ainda não há auditorias.</p>';
+  if(isDono){
+    const cs=colsAtivos(); $("s5ZResp").innerHTML='<option value="">—</option>'+cs.map(c=>`<option value="${c.id}">${esc(c.nome)}</option>`).join("");
+    $("s5ZLista").innerHTML=Z.map(z=>`<div style="display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)"><span style="flex:1"><b>${esc(z.nome)}</b>${z.resp?' <span class="muted small">· '+esc(nomeCol(z.resp))+'</span>':""}</span><button class="ic" data-delz="${z.id}" title="Apagar zona">🗑️</button></div>`).join("");
+  }
+}
+$("s5ZForm").addEventListener("submit",async e=>{e.preventDefault();const nome=$("s5ZNome").value.trim();if(!nome)return;
+  if(zonas().some(z=>z.nome.toLowerCase()===nome.toLowerCase())){alert("Essa zona já existe.");return;}
+  if(await gravar("s5",{zonas:{[uid()]:{nome,resp:$("s5ZResp").value}}})) $("s5ZNome").value="";});
+$("s5ZLista").addEventListener("click",e=>{const b=e.target.closest("[data-delz]");if(!b)return;const z=zonas().find(x=>x.id===b.dataset.delz);
+  if(z&&confirm('Apagar a zona "'+z.nome+'"? As auditorias antigas ficam guardadas.'))gravar("s5",{zonas:{[z.id]:APAGAR()}});});
+$("s5Lista").addEventListener("click",e=>{const b=e.target.closest("[data-delaud]");if(!b)return;if(confirm("Apagar esta auditoria?"))gravar("s5",{aud:{[b.dataset.delaud]:APAGAR()}});});
+let s5Notas=[];
+function s5Tot(){const f=s5Notas.filter(v=>v!=null);$("s5ATot").textContent=f.length?"Total: "+p0(f.reduce((s,v)=>s+v,0)/(20*4))+(f.length<20?" ("+f.length+"/20 respondidas)":""):"";}
+$("s5Nova").onclick=()=>{
+  const Z=zonas(); if(!Z.length){alert("Junta primeiro as zonas a auditar (em baixo).");return;}
+  $("s5AZona").innerHTML=Z.map(z=>`<option value="${z.id}">${esc(z.nome)}</option>`).join(""); $("s5AData").value=HOJE; $("s5AObs").value="";
+  s5Notas=Array(20).fill(null);
+  $("s5Q").innerHTML=S5.map((s,i)=>`<fieldset><legend style="color:${s.c}">${s.s}</legend>${s.q.map((q,j)=>`<div class="qq"><span>${esc(q)}</span><span class="sc" data-i="${i*4+j}">${[0,1,2,3,4].map(v=>`<button type="button" data-v="${v}" aria-pressed="false">${v}</button>`).join("")}</span></div>`).join("")}</fieldset>`).join("");
+  s5Tot(); $("dlgS5").showModal();
+};
+$("s5Q").addEventListener("click",e=>{const b=e.target.closest("button[data-v]");if(!b)return;const sc=b.parentElement,i=+sc.dataset.i,v=+b.dataset.v;s5Notas[i]=v;
+  sc.querySelectorAll("button").forEach(x=>{const on=x===b;x.setAttribute("aria-pressed",String(on));x.style.background=on?(v>=3?"var(--ok)":v===2?"var(--warn)":"var(--bad)"):"";});s5Tot();});
+$("s5AOk").addEventListener("click",async e=>{
+  e.preventDefault(); const falta=s5Notas.filter(v=>v==null).length;
+  if(falta&&!confirm("Faltam "+falta+" pergunta(s) por pontuar. Contam como 0. Guardar mesmo assim?"))return;
+  if(await gravar("s5",{aud:{[uid()]:{zona:$("s5AZona").value,d:$("s5AData").value||HOJE,n:s5Notas.map(v=>v||0),obs:$("s5AObs").value.trim(),por:meuEmail}}})) $("dlgS5").close();
+});
+
+/* ======================= SEGURANÇA ======================= */
+const TIPOS={cond:{t:"Condição insegura",c:"#0f8a9c"},quase:{t:"Quase-acidente",c:"#e0a33a"},inc:{t:"Incidente (só danos materiais)",c:"#c27712"},acs:{t:"Acidente sem baixa",c:"#d64545"},acb:{t:"Acidente com baixa",c:"#8e1f27"}};
+const ocs=()=>Object.entries(doc("seg").oc||{}).map(([id,o])=>({id,...o})).filter(o=>o&&o.d).sort((a,b)=>(b.d+(b.h||"")).localeCompare(a.d+(a.h||"")));
+function renderSeg(){
+  const O=ocs(), ano=HOJE.slice(0,4), mes=HOJE.slice(0,7), OA=O.filter(o=>o.d.startsWith(ano));
+  const acid=O.filter(o=>o.tipo==="acs"||o.tipo==="acb"), ultA=[acid[0]&&acid[0].d,doc("geral").ultimoAcidente].filter(Boolean).sort().pop()||"";
+  const abertas=O.filter(o=>o.estado!=="fechada"&&o.acao), atrasadas=abertas.filter(o=>o.prazo&&o.prazo<HOJE);
+  $("b-seg").textContent=atrasadas.length; $("b-seg").hidden=!atrasadas.length;
+  const semAc=ultA?diasEntre(ultA,HOJE):null;
+  $("segK").innerHTML=[
+    kpi("Dias sem acidentes",semAc==null?"—":nf.format(semAc),ultA?"último: "+dPT(ultA):"sem acidentes registados",semAc==null?"ok":semAc>=90?"ok":semAc>=30?"warn":"bad"),
+    kpi("Quase-acidentes em "+ano,nf.format(OA.filter(o=>o.tipo==="quase").length),"e "+nf.format(OA.filter(o=>o.tipo==="cond").length)+" condições inseguras","info"),
+    kpi("Ações por fechar",nf.format(abertas.length),atrasadas.length?atrasadas.length+" fora do prazo":"nenhuma fora do prazo",atrasadas.length?"bad":abertas.length?"warn":"ok"),
+    kpi("Ocorrências este mês",nf.format(O.filter(o=>o.d.startsWith(mes)).length),"registadas")
+  ].join("");
+  const ord=["acb","acs","inc","quase","cond"], cnt=ord.map(k=>OA.filter(o=>o.tipo===k).length), mx=Math.max(1,...cnt);
+  $("segPir").innerHTML=`<div style="display:grid;gap:6px;justify-items:center;margin-top:6px">${ord.map((k,i)=>`<div style="width:${44+i*14}%;white-space:nowrap;background:${TIPOS[k].c};color:#fff;border-radius:6px;padding:6px 10px;display:flex;justify-content:space-between;font-weight:600;font-size:13.5px;opacity:${cnt[i]?1:.45}"><span>${TIPOS[k].t}</span><span>${cnt[i]}</span></div>`).join("")}</div>`;
+  $("segAcoes").innerHTML=abertas.length?`<table class="t"><tbody>${abertas.sort((a,b)=>(a.prazo||"9").localeCompare(b.prazo||"9")).map(o=>`<tr data-oc="${o.id}" style="${isDono?"cursor:pointer":""}"><td>${esc(o.acao)}<span class="sub">${esc(o.local||"")} · ${dPT(o.d)}</span></td>
+    <td class="n">${o.prazo?`<span class="st ${o.prazo<HOJE?"bad":"warn"}">${o.prazo<HOJE?"atrasada · ":"até "}${dPT(o.prazo)}</span>`:'<span class="st mut">sem prazo</span>'}</td></tr>`).join("")}</tbody></table>`:'<p class="vazio">✅ Sem ações por fechar.</p>';
+  $("segLista").innerHTML=O.length?`<table class="t"><thead><tr><th>Data</th><th>Tipo</th><th>Local</th><th>O que aconteceu</th><th>Ação</th><th>Estado</th></tr></thead><tbody>${O.slice(0,100).map(o=>`<tr data-oc="${o.id}" style="${isDono?"cursor:pointer":""}">
+    <td style="white-space:nowrap">${dPT(o.d)}${o.h?"<span class='sub'>"+esc(o.h)+"</span>":""}</td><td><span class="st" style="background:${TIPOS[o.tipo]?TIPOS[o.tipo].c:"#999"};color:#fff">${esc(TIPOS[o.tipo]?TIPOS[o.tipo].t:o.tipo)}</span></td>
+    <td>${esc(o.local||"")}${o.col?"<span class='sub'>"+esc(nomeCol(o.col))+"</span>":""}</td><td style="max-width:320px">${esc(o.desc||"")}</td><td style="max-width:240px">${esc(o.acao||"")}</td>
+    <td>${o.acao?(o.estado==="fechada"?'<span class="st ok">fechada</span>':'<span class="st warn">aberta</span>'):'<span class="st mut">—</span>'}</td></tr>`).join("")}</tbody></table>`:'<p class="vazio">Ainda não há ocorrências registadas. Registar os quase-acidentes é o primeiro passo para evitar acidentes.</p>';
+}
+let segEdit=null;
+function abrirSeg(id){
+  if(!isDono) return; const o=id?ocs().find(x=>x.id===id):null; segEdit=o?o.id:null;
+  $("segTit").textContent=o?"⚠️ Ocorrência":"⚠️ Registar ocorrência"; $("sgDel").hidden=!o;
+  $("sgTipo").innerHTML=Object.entries(TIPOS).map(([k,t])=>`<option value="${k}">${t.t}</option>`).join("");
+  $("sgCol").innerHTML='<option value="">— ninguém / não se aplica</option>'+colsAtivos().map(c=>`<option value="${c.id}">${esc(c.nome)}</option>`).join("");
+  $("sgLocais").innerHTML=maqsAtivas().map(m=>`<option value="${esc((m.codigo?m.codigo+" – ":"")+m.nome)}">`).join("")+zonas().map(z=>`<option value="${esc(z.nome)}">`).join("");
+  $("sgData").value=o?o.d:HOJE; $("sgHora").value=o?o.h||"":""; $("sgTipo").value=o?o.tipo:"quase"; $("sgLocal").value=o?o.local||"":"";
+  $("sgCol").value=o?o.col||"":""; $("sgDesc").value=o?o.desc||"":""; $("sgCausa").value=o?o.causa||"":""; $("sgAcao").value=o?o.acao||"":"";
+  $("sgPrazo").value=o?o.prazo||"":""; $("sgEst").value=o?o.estado||"aberta":"aberta";
+  $("dlgSeg").showModal();
+}
+$("segNova").onclick=()=>abrirSeg(null);
+["segLista","segAcoes"].forEach(id=>$(id).addEventListener("click",e=>{const tr=e.target.closest("tr[data-oc]");if(tr)abrirSeg(tr.dataset.oc);}));
+$("sgOk").addEventListener("click",async e=>{
+  e.preventDefault(); if(!$("sgDesc").value.trim()){$("sgDesc").focus();return;}
+  const o={d:$("sgData").value||HOJE,h:$("sgHora").value,tipo:$("sgTipo").value,local:$("sgLocal").value.trim(),col:$("sgCol").value,desc:$("sgDesc").value.trim(),
+    causa:$("sgCausa").value.trim(),acao:$("sgAcao").value.trim(),prazo:$("sgPrazo").value,estado:$("sgEst").value,por:meuEmail,atualizado:new Date().toISOString()};
+  if(!await gravar("seg",{oc:{[segEdit||uid()]:o}})) return;
+  // Um acidente atualiza os "dias sem acidentes" do Painel da Direção
+  if((o.tipo==="acs"||o.tipo==="acb") && o.d>(doc("geral").ultimoAcidente||"")) await gravar("geral",{ultimoAcidente:o.d});
+  $("dlgSeg").close();
+});
+$("sgDel").onclick=async()=>{ if(segEdit&&confirm("Apagar esta ocorrência?")){ if(await gravar("seg",{oc:{[segEdit]:APAGAR()}})) $("dlgSeg").close(); } };
+
+/* ======================= Separadores e arranque ======================= */
+let TAB="tpm";
+function showTab(t){ TAB=t; document.querySelectorAll(".tab").forEach(b=>b.setAttribute("aria-selected",String(b.dataset.tab===t)));
+  document.querySelectorAll("[data-panel]").forEach(p=>p.hidden=p.dataset.panel!==t);
+  const T={tpm:"🛠️ Manutenção preventiva",s5:"🧹 Auditorias 5S",seg:"⚠️ Segurança"}; $("titulo").textContent=T[t];
+  if(location.hash!=="#"+t) history.replaceState(null,"","#"+t); render(); }
+document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
+window.addEventListener("hashchange",()=>{const h=location.hash.slice(1);if(["tpm","s5","seg"].includes(h)&&h!==TAB)showTab(h);});
+function render(){
+  $("sync").textContent=carregou.size>=3?"Atualizado em tempo real":"A carregar dados…";
+  if(carregou.size<3) return;
+  ferCache={};
+  document.querySelectorAll(".dono").forEach(x=>x.hidden=!isDono);
+  renderTPM(); renderS5(); renderSeg();
+}
+
+if(!window.firebase){$("sync").textContent="Sem ligação ao Firebase. Verifica a internet.";return;}
+if(!firebase.apps.length)firebase.initializeApp(FIREBASE_CONFIG);
+const auth=firebase.auth(); db=firebase.firestore();
+try{const m=localStorage.getItem("efaflu_email");if(m)$("lEmail").value=m;}catch(e){}
+$("fLogin").addEventListener("submit",async e=>{
+  e.preventDefault();$("lErr").textContent="";$("lBtn").disabled=true;
+  const em=$("lEmail").value.trim().toLowerCase();
+  try{await auth.signInWithEmailAndPassword(em,$("lPass").value);try{localStorage.setItem("efaflu_email",em)}catch(x){}$("lPass").value="";}
+  catch(err){const c=err&&err.code||"";$("lErr").textContent=/wrong-password|invalid-credential|user-not-found|invalid-login/.test(c)?"Email ou palavra-passe errados.":c.includes("too-many")?"Demasiadas tentativas. Espera uns minutos.":c.includes("network")?"Sem internet. Verifica a ligação.":"Não foi possível entrar ("+c+").";}
+  $("lBtn").disabled=false;
+});
+$("lForgot").onclick=async()=>{const em=$("lEmail").value.trim();if(!em){$("lErr").textContent="Escreve primeiro o teu email.";return;}
+  try{await auth.sendPasswordResetEmail(em);$("lErr").textContent="Enviámos um email para criares nova palavra-passe.";}catch(err){$("lErr").textContent="Não foi possível enviar o email.";}};
+
+let unsubs=[];
+auth.onAuthStateChanged(async u=>{
+  unsubs.forEach(f=>f());unsubs=[];
+  if(!u||u.isAnonymous){$("app").hidden=true;$("login").hidden=false;$("sync").textContent="Sessão terminada";return;}
+  const email=(u.email||"").toLowerCase(); meuEmail=email;
+  if(ARMAZEM.includes(email)){location.replace("stock.html#leitura");return;}
+  isDono = email===DONO;
+  if(!isDono){
+    try{const a=await db.collection("assid_config").doc("acessos").get();const ac=a.exists?a.data():{};
+      if(ac.colaboradores&&ac.colaboradores[email]){location.replace("assiduidade.html#eu");return;}}catch(e){}
+  }
+  $("login").hidden=true;$("app").hidden=false;$("sync").textContent="A carregar dados…";
+  const h=location.hash.slice(1); showTab(["tpm","s5","seg"].includes(h)?h:"tpm");
+  const ouvir=(col,key)=>unsubs.push(db.collection(col).onSnapshot(s=>{D[key]=s.docs.map(d=>({id:d.id,...d.data()}));carregou.add(key);render();},e=>{carregou.add(key);console.warn(col,e.code);render();}));
+  ouvir("assid_colaboradores","colabs");ouvir("assid_maquinas","maquinas");ouvir("assid_config","cfg");
+});
+})();
+if(location.protocol==="https:"&&"serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+</script>
+<script src="menu.js"></script>
+</body>
+</html>
