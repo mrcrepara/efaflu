@@ -180,7 +180,7 @@
   <nav class="tabs noprint" role="tablist" id="tabs"></nav>
   <div class="kpis" id="kpis"></div>
   <section class="card" id="cardLista">
-    <div class="card-h"><h2 id="lTit"></h2><div class="tools noprint"><button class="btn sm dono" type="button" id="bNovo">➕ Novo</button><button class="btn sm sec" type="button" id="bImp" title="Imprimir a lista">🖨️</button></div></div>
+    <div class="card-h"><h2 id="lTit"></h2><div class="tools noprint"><button class="btn sm dono" type="button" id="bNovo">➕ Novo</button><button class="btn sm sec" type="button" id="bImp" title="Imprimir">🖨️ Imprimir</button><button class="btn sm sec dono" type="button" id="bOpc" title="Alterar as listas de opções">⚙️ Opções</button></div></div>
     <div class="tools noprint" id="filtros"><input type="search" id="q" placeholder="Pesquisar…"><select id="fEst"></select></div>
     <div class="tw" id="lista"></div>
   </section>
@@ -283,10 +283,15 @@ function imprimir(titulo, sub, corpo, deitado, assinaturas){
 const TIPOS_INST=["Paquímetro","Micrómetro exterior","Micrómetro interior","Comparador","Calibre tampão","Calibre anel","Calibre de rosca","Altímetro / traçador","Goniómetro","Rugosímetro","Fita métrica","Torquímetro","Outro"];
 const AREAS=["Segurança","Qualidade","Produtividade","Custos","5S / Organização","Ergonomia","Ambiente"];
 const EPIS=["Óculos","Luvas","Calçado de segurança","Protetores auditivos","Viseira","Máscara","Avental","Capacete"];
+// Listas de opções que tu podes alterar (⚙️ Opções). Ficam guardadas em "mel_listas".
+const LISTAS_BASE={inst:TIPOS_INST, gab:["Gabarito de controlo","Dispositivo de fixação","Bucha / grampo especial","Calibre especial","Molde / matriz","Outro"],
+  area:AREAS, epi:EPIS, opl:["Lição de Um Ponto (OPL)","Instrução de trabalho","Segurança","Qualidade","Manutenção"]};
+const LISTAS_NOME={inst:"Tipos de instrumento (Calibração)",gab:"Tipos de gabarito / dispositivo",area:"Áreas das ideias de melhoria",epi:"EPI (instruções)",opl:"Tipos de instrução"};
+const LST=k=>{ const v=(doc("mel_listas")[k]); return Array.isArray(v)&&v.length?v:LISTAS_BASE[k]; };
 const MOD={
   cal:{ ic:"📏", nome:"Calibração", tit:"Instrumentos de medição", doc:"cal", key:"it", novo:"➕ Novo instrumento",
     sub:"Instrumentos de medição e datas de calibração (ISO 9001 – 7.1.5)",
-    campos:[["codigo","Código *","text",{req:1,ph:"ex.: PAQ-01"}],["nome","Designação *","text",{req:1,ph:"ex.: Paquímetro digital 0–150 mm"}],["tipo","Tipo","select",{op:TIPOS_INST}],
+    campos:[["codigo","Código *","text",{req:1,ph:"ex.: PAQ-01"}],["nome","Designação *","text",{req:1,ph:"ex.: Paquímetro digital 0–150 mm"}],["tipo","Tipo","select",{op:()=>LST("inst")}],
       ["marca","Marca / modelo","text"],["serie","Nº de série","text"],["gama","Gama / resolução","text",{ph:"ex.: 0–150 mm / 0,01"}],
       ["local","Local / zona","text"],["resp","Responsável","col"],["meses","Calibrar de quantos em quantos meses","select",{op:[["6","6 meses"],["12","12 meses"],["24","24 meses"],["36","36 meses"]],def:"12"}],
       ["ultima","Última calibração","date"],["entidade","Quem calibra","select",{op:["Laboratório externo","Interna (padrão da empresa)"]}],["estado","Estado","select",{op:["Em uso","Em calibração","Fora de serviço"]}],
@@ -315,7 +320,7 @@ const MOD={
   gab:{ ic:"🧰", nome:"Gabaritos", tit:"Gabaritos e dispositivos", doc:"gab", key:"g", novo:"➕ Novo gabarito / dispositivo",
     sub:"Gabaritos de controlo, dispositivos de fixação e ferramentas especiais",
     campos:[["codigo","Código *","text",{req:1,ph:"ex.: GAB-012"}],["nome","Designação *","text",{req:1,ph:"ex.: Gabarito de furação flange DN100"}],
-      ["tipo","Tipo","select",{op:["Gabarito de controlo","Dispositivo de fixação","Bucha / grampo especial","Calibre especial","Molde / matriz","Outro"]}],
+      ["tipo","Tipo","select",{op:()=>LST("gab")}],
       ["peca","Peça / referência","text"],["maq","Máquina","maq"],["local","Onde está guardado","text",{ph:"ex.: Estante B, prateleira 3"}],
       ["estado","Estado","select",{op:["Bom","A reparar","Fora de uso"]}],["meses","Verificar de quantos em quantos meses","select",{op:[["","Não precisa"],["6","6 meses"],["12","12 meses"],["24","24 meses"]]}],
       ["ultima","Última verificação","date"],["obs","Observações","textarea",{full:1}]],
@@ -340,7 +345,7 @@ const MOD={
   kai:{ ic:"💡", nome:"Ideias", tit:"Ideias de melhoria (Kaizen)", doc:"kai", key:"i", novo:"➕ Nova ideia",
     sub:"Sugestões de melhoria da equipa: do problema à solução e ao ganho",
     campos:[["d","Data","date",{def:()=>HOJE}],["autor","Quem teve a ideia","col"],["titulo","Título *","text",{req:1,ph:"ex.: Suporte para as chaves junto ao torno"}],
-      ["area","Área","select",{op:AREAS}],["prob","Situação atual / problema","textarea",{full:1}],["prop","Proposta de melhoria","textarea",{full:1}],
+      ["area","Área","select",{op:()=>LST("area")}],["prob","Situação atual / problema","textarea",{full:1}],["prop","Proposta de melhoria","textarea",{full:1}],
       ["estado","Estado","select",{op:["Nova","Em análise","Aprovada","Em curso","Feita","Recusada"]}],["resp","Responsável","col"],["prazo","Prazo","date"],
       ["ganho","Ganho por ano (€, se souberes)","number"],["ganhoTxt","Outros ganhos","text",{ph:"ex.: menos 10 min por setup, menos risco de corte"}],["obs","Notas","textarea",{full:1}]],
     corE:{"Nova":"info","Em análise":"warn","Aprovada":"warn","Em curso":"warn","Feita":"ok","Recusada":"mut"},
@@ -360,7 +365,7 @@ const MOD={
       ${x.obs?`<h2>Notas</h2><div class="box">${nl2br(x.obs)}</div>`:""}`; },
     folhaBranco(){ return `<p>Qualquer pessoa pode propor uma melhoria. Preenche e entrega ao Team Leader.</p>
       <table><tr><td style="width:50%"><b>Nome</b><div class="lin"></div></td><td><b>Data</b><div class="lin"></div></td></tr></table>
-      <h2>Área</h2><div>${AREAS.map(a=>`☐ ${a} &nbsp; `).join("")}</div>
+      <h2>Área</h2><div>${LST("area").map(a=>`☐ ${a} &nbsp; `).join("")}</div>
       <h2>O que está mal / o problema</h2>${'<div class="lin"></div>'.repeat(5)}
       <h2>A minha ideia para melhorar</h2>${'<div class="lin"></div>'.repeat(6)}
       <h2>O que se ganha (tempo, segurança, qualidade, dinheiro…)</h2>${'<div class="lin"></div>'.repeat(3)}`; }
@@ -368,17 +373,17 @@ const MOD={
   opl:{ ic:"📘", nome:"Instruções", tit:"Instruções de trabalho e OPL", doc:"opl", key:"o", novo:"➕ Nova instrução",
     sub:"Instruções de trabalho e Lições de Um Ponto (OPL), para afixar e formar a equipa",
     campos:[["codigo","Código *","text",{req:1,ph:"ex.: IT-001 ou OPL-001"}],["titulo","Título *","text",{req:1,ph:"ex.: Trocar pastilha no torno CNC"}],
-      ["tipo","Tipo","select",{op:["Lição de Um Ponto (OPL)","Instrução de trabalho","Segurança","Qualidade","Manutenção"]}],["maq","Máquina","maq"],
+      ["tipo","Tipo","select",{op:()=>LST("opl")}],["maq","Máquina","maq"],
       ["versao","Versão","text",{def:"1"}],["data","Data","date",{def:()=>HOJE}],
       ["passos","Passos (um por linha)","textarea",{full:1,ph:"1. Parar a máquina e abrir a porta\n2. …"}],["chave","⚠️ Pontos-chave / cuidados","textarea",{full:1}],
-      ["epi","EPI obrigatório","checks",{op:EPIS,full:1}],["foto","Fotografia (opcional)","foto",{full:1}],["form","Quem já foi formado","colchecks",{full:1}]],
+      ["epi","EPI obrigatório","checks",{op:()=>LST("epi"),full:1}],["foto","Fotografia (opcional)","foto",{full:1}],["form","Quem já foi formado","colchecks",{full:1}]],
     est(x){ const f=Object.keys(x.form||{}).filter(k=>x.form[k]).length, n=colsAtivos().length; return f>=n&&n?{c:"ok",t:"todos formados",o:3}:f?{c:"warn",t:f+" de "+n+" formados",o:2}:{c:"bad",t:"ninguém formado",o:1}; },
     filtros:[["","Todas"],["bad","Ninguém formado"],["warn","Formação em curso"],["ok","Todos formados"]],
     busca:x=>[x.codigo,x.titulo,x.tipo,nomeMaq(x.maq),x.passos],
     cols:["Código","Instrução","Máquina","Versão","Formação"],
     linha(x,e){ return [`<b>${esc(x.codigo)}</b>`,`${esc(x.titulo)}<span class="sub">${esc(x.tipo||"")}</span>`,esc(nomeMaq(x.maq)),esc(x.versao||"1")+(x.data?"<span class='sub'>"+dPT(x.data)+"</span>":""),st(e.c,e.t)]; },
     kpis(L){ const n=colsAtivos().length, tot=L.length*n, f=L.reduce((s,x)=>s+Object.keys(x.form||{}).filter(k=>x.form[k]&&colsAtivos().some(c=>c.id===k)).length,0);
-      return [kpi("Instruções",nf.format(L.length),nf.format(L.filter(x=>(x.tipo||"").startsWith("Lição")).length)+" OPL"),kpi("Equipa formada",p0(tot?f/tot:null),"pessoas × instruções",tot?(f/tot>=.8?"ok":f/tot>=.5?"warn":"bad"):""),
+      return [kpi("Instruções",nf.format(L.length),nf.format(L.filter(x=>/lição|opl/i.test(x.tipo||"")).length)+" OPL"),kpi("Equipa formada",p0(tot?f/tot:null),"pessoas × instruções",tot?(f/tot>=.8?"ok":f/tot>=.5?"warn":"bad"):""),
         kpi("Sem ninguém formado",nf.format(L.filter(x=>!Object.values(x.form||{}).some(Boolean)).length),"",L.some(x=>!Object.values(x.form||{}).some(Boolean))?"warn":"ok"),kpi("Máquinas com instruções",nf.format(new Set(L.map(x=>x.maq).filter(Boolean)).size),"de "+nf.format(maqsAtivas().length))].join(""); },
     badge(){ return 0; },
     ficha(x){ const img=doc("opl_img_"+x.id).img, passos=String(x.passos||"").split("\n").map(s=>s.trim()).filter(Boolean);
@@ -400,7 +405,9 @@ function abrir(modK,id){
   if(!isDono) return; const M=MOD[modK], x=id?lista(modK).find(y=>y.id===id):null; ED={mod:modK,id:x?x.id:null,img:undefined};
   $("dTit").textContent=M.ic+" "+(x?M.tit+" – editar":M.novo.replace("➕ ",""));
   $("dDel").hidden=!x;
-  $("dCampos").innerHTML=M.campos.map(([k,l,t,o])=>{o=o||{}; const v=x?x[k]:(typeof o.def==="function"?o.def():o.def||""), full=o.full?' class="full"':"";
+  $("dCampos").innerHTML=M.campos.map(([k,l,t,o])=>{o={...(o||{})}; if(typeof o.op==="function") o.op=o.op();
+    if(x&&t==="select"&&x[k]&&!o.op.some(op=>(Array.isArray(op)?op[0]:op)===x[k])) o.op=[...o.op,x[k]]; /* mantém valores antigos */
+    const v=x?x[k]:(typeof o.def==="function"?o.def():o.def||""), full=o.full?' class="full"':"";
     if(t==="textarea") return `<label${full}>${l}<textarea data-k="${k}" placeholder="${esc(o.ph||"")}">${esc(v||"")}</textarea></label>`;
     if(t==="select") return `<label${full}>${l}<select data-k="${k}">${o.op.map(op=>{const [val,txt]=Array.isArray(op)?op:[op,op];return `<option value="${esc(val)}"${String(v||"")===String(val)?" selected":""}>${esc(txt)}</option>`;}).join("")}</select></label>`;
     if(t==="col") return `<label${full}>${l}<select data-k="${k}"><option value="">—</option>${colsAtivos().map(c=>`<option value="${c.id}"${v===c.id?" selected":""}>${esc(c.num)} – ${esc(c.nome)}</option>`).join("")}</select></label>`;
@@ -411,7 +418,9 @@ function abrir(modK,id){
     return `<label${full}>${l}<input type="${t}" data-k="${k}" value="${esc(v||"")}" placeholder="${esc(o.ph||"")}"${o.req?" required":""}${t==="number"?' step="any" min="0"':""}></label>`;
   }).join("");
   const fi=$("dCampos").querySelector("[data-foto]"); if(fi) fi.onchange=()=>reduzirFoto(fi.files[0]).then(u=>{ED.img=u;$("fotoInfo").textContent=u?"✓ Fotografia pronta ("+Math.round(u.length*.75/1024)+" KB).":"Não foi possível ler a fotografia.";});
-  $("dExtra").innerHTML=x&&M.ficha?`<button class="btn sm sec" type="button" id="dFicha">🖨️ Imprimir ficha</button>`:"";
+  $("dExtra").innerHTML=(x&&modK==="cal"?`<b>📜 Histórico de calibrações</b> <span class="muted small">(clica numa linha para corrigir ou apagar)</span><table class="t" style="margin:6px 0 10px"><tbody>${Object.entries(x.hist||{}).filter(([,h])=>h&&h.d).sort((a,b)=>b[1].d.localeCompare(a[1].d)).map(([hid,h])=>`<tr class="ck" data-hcal="${hid}"><td>${dPT(h.d)}</td><td>${esc(h.res||"")}</td><td>${esc(h.ent||"")}</td><td>${esc(h.cert||"")}</td><td>✏️</td></tr>`).join("")||'<tr><td class="vazio">Ainda sem calibrações registadas.</td></tr>'}</tbody></table>`:"")
+    +(x&&M.ficha?`<button class="btn sm sec" type="button" id="dFicha">🖨️ Imprimir ficha</button>`:"");
+  $("dExtra").onclick=e=>{ const tr=e.target.closest("[data-hcal]"); if(tr){ const id0=x.id; $("dlg").close(); setTimeout(()=>calibrar(id0,tr.dataset.hcal),50); } };
   if($("dFicha")) $("dFicha").onclick=()=>imprimirFicha(modK,x.id);
   $("dlg").showModal();
 }
@@ -469,21 +478,29 @@ $("lista").addEventListener("click",async e=>{
   if(b&&b.dataset.verif){ if(confirm("Registar que o gabarito foi verificado hoje e está bom?")) gravar("gab",{g:{[b.dataset.verif]:{ultima:HOJE,estado:"Bom"}}}); return; }
   const tr=e.target.closest("tr[data-id]"); if(tr&&!b) abrir(TAB,tr.dataset.id);
 });
-function calibrar(id){
-  const x=lista("cal").find(y=>y.id===id); if(!x) return;
-  ED={mod:"__cal",id}; $("dTit").textContent="📏 Registar calibração – "+x.codigo; $("dDel").hidden=true; $("dExtra").innerHTML="";
-  $("dCampos").innerHTML=`<label>Data<input type="date" data-k="d" value="${HOJE}" required></label>
-    <label>Resultado<select data-k="res"><option>Conforme</option><option>Conforme após ajuste</option><option>Não conforme</option></select></label>
-    <label>Entidade<input data-k="ent" value="${esc(x.entidade||"")}"></label><label>Nº do certificado<input data-k="cert"></label><label class="full">Observações<input data-k="obs"></label>`;
+function calibrar(id,hid){
+  const x=lista("cal").find(y=>y.id===id); if(!x) return; const h=hid?(x.hist||{})[hid]||{}:{};
+  ED={mod:"__cal",id,hid:hid||null}; $("dTit").textContent=(hid?"✏️ Corrigir calibração – ":"📏 Registar calibração – ")+x.codigo; $("dDel").hidden=!hid; $("dExtra").innerHTML="";
+  const R=["Conforme","Conforme após ajuste","Não conforme"];
+  $("dCampos").innerHTML=`<label>Data<input type="date" data-k="d" value="${esc(h.d||HOJE)}" required></label>
+    <label>Resultado<select data-k="res">${R.map(r=>`<option${h.res===r?" selected":""}>${r}</option>`).join("")}</select></label>
+    <label>Entidade<input data-k="ent" value="${esc(h.ent||x.entidade||"")}"></label><label>Nº do certificado<input data-k="cert" value="${esc(h.cert||"")}"></label><label class="full">Observações<input data-k="obs" value="${esc(h.obs||"")}"></label>`;
   $("dlg").showModal();
 }
+// a "última calibração" é sempre a data mais recente do histórico
+const ultimaHist=H=>Object.values(H).filter(h=>h&&h.d).reduce((m,h)=>h.d>m?h.d:m,"");
 // o botão Guardar serve também para a calibração
 $("dOk").addEventListener("click",async e=>{
   if(ED.mod!=="__cal") return; e.stopImmediatePropagation(); e.preventDefault();
   const h={}; $("dCampos").querySelectorAll("[data-k]").forEach(el=>h[el.dataset.k]=el.value.trim());
   const nc=h.res==="Não conforme";
-  if(await gravar("cal",{it:{[ED.id]:{ultima:h.d||HOJE,estado:nc?"Fora de serviço":"Em uso",hist:{[uid()]:h}}}})) $("dlg").close();
+  const x=lista("cal").find(y=>y.id===ED.id)||{}, hid=ED.hid||uid(), H={...(x.hist||{}),[hid]:h}, ult=ultimaHist(H);
+  const o={ultima:ult||h.d||HOJE,hist:{[hid]:h}}; if(h.d===ult) o.estado=nc?"Fora de serviço":"Em uso";
+  if(await gravar("cal",{it:{[ED.id]:o}})) $("dlg").close();
 },true);
+$("dDel").addEventListener("click",async e=>{ if(ED.mod!=="__cal") return; e.stopImmediatePropagation();
+  if(!ED.hid||!confirm("Apagar este registo de calibração?")) return; const x=lista("cal").find(y=>y.id===ED.id)||{}, H={...(x.hist||{})}; delete H[ED.hid];
+  if(await gravar("cal",{it:{[ED.id]:{ultima:ultimaHist(H)||x.ultima||"",hist:{[ED.hid]:APAGAR()}}}})) $("dlg").close(); },true);
 
 /* ================= SETUPS (SMED) ================= */
 const smeds=()=>Object.entries(doc("smed").s||{}).map(([id,x])=>({id,...x})).filter(x=>x&&x.maq!==undefined);
@@ -537,7 +554,9 @@ function imprimirSMED(id){ const x=smeds().find(y=>y.id===id); if(!x) return; co
     ${x.obs?`<h2>Melhorias</h2><div class="box">${nl2br(x.obs)}</div>`:""}`,false); }
 
 /* ================= QUADRO DIÁRIO (SQDCP) ================= */
-const LET=[["S","Segurança","#d64545","Houve acidente, quase-acidente ou condição insegura?"],["Q","Qualidade","#1e6fd6","Houve peças NOK, retrabalho ou reclamações?"],["D","Entregas","#e0a33a","A produção / os trabalhos do dia ficaram cumpridos?"],["C","Custos","#1e9e5a","Houve desperdício, avaria cara ou paragem?"],["P","Pessoas","#6b4fbb","Faltas, problemas na equipa, formação?"]];
+const LET_BASE=[["S","Segurança","#d64545","Houve acidente, quase-acidente ou condição insegura?"],["Q","Qualidade","#1e6fd6","Houve peças NOK, retrabalho ou reclamações?"],["D","Entregas","#e0a33a","A produção / os trabalhos do dia ficaram cumpridos?"],["C","Custos","#1e9e5a","Houve desperdício, avaria cara ou paragem?"],["P","Pessoas","#6b4fbb","Faltas, problemas na equipa, formação?"]];
+let LET=LET_BASE;
+const atualizaLET=()=>{ const q=doc("mel_listas").sq||{}; LET=LET_BASE.map(([L,n,c,p])=>[L,(q[L+"_n"]||n),c,(q[L]||p)]); };
 let mesQ=HOJE.slice(0,7);
 const sqDoc=a=>doc("sqdcp_"+a).d||{};
 const sqDia=d=>sqDoc(d.slice(0,4))[d]||{};
@@ -579,6 +598,20 @@ function imprimirSQ(){
     ${notas.map(x=>`<tr><td>${dPT(x.d)}</td><td><b>${x.L}</b></td><td>${esc(x.t)}</td><td></td><td></td></tr>`).join("")}${[...Array(Math.max(3,8-notas.length))].map(()=>"<tr><td>&nbsp;</td><td></td><td></td><td></td><td></td></tr>").join("")}</tbody></table>`,true);
 }
 
+$("bOpc").onclick=()=>{
+  if(!isDono) return; ED={mod:"__opc",id:null}; $("dTit").textContent="⚙️ Opções – listas que aparecem nos formulários"; $("dDel").hidden=true; $("dExtra").innerHTML="";
+  $("dCampos").innerHTML=Object.keys(LISTAS_BASE).map(k=>`<label class="full">${LISTAS_NOME[k]} <span style="font-weight:400">(uma por linha)</span><textarea data-lst="${k}" style="min-height:110px">${esc(LST(k).join("\n"))}</textarea></label>`).join("")
+    +`<label class="full" style="margin-top:6px">📋 Quadro diário – nome e pergunta de cada letra</label>`+LET_BASE.map(([L,n,c,p])=>{const q=doc("mel_listas").sq||{};return `<label><b style="color:${c}">${L}</b> nome<input data-sqn="${L}" value="${esc(q[L+"_n"]||n)}"></label><label>Pergunta<input data-sq="${L}" value="${esc(q[L]||p)}"></label>`;}).join("")
+    +`<p class="muted small full" style="margin:0">Deixa uma lista vazia para voltar às opções de origem. Os registos antigos não mudam.</p>`;
+  $("dlg").showModal();
+};
+$("dOk").addEventListener("click",async e=>{
+  if(ED.mod!=="__opc") return; e.stopImmediatePropagation(); e.preventDefault();
+  const o={sq:{}}; document.querySelectorAll("[data-lst]").forEach(t=>{ const v=t.value.split("\n").map(x=>x.trim()).filter(Boolean); o[t.dataset.lst]=v.length?v:APAGAR(); });
+  document.querySelectorAll("[data-sq]").forEach(i=>o.sq[i.dataset.sq]=i.value.trim()||APAGAR()); document.querySelectorAll("[data-sqn]").forEach(i=>o.sq[i.dataset.sqn+"_n"]=i.value.trim()||APAGAR());
+  if(await gravar("mel_listas",o)) $("dlg").close();
+},true);
+
 /* ================= Separadores ================= */
 const TABS=[["cal","📏 Calibração"],["gab","🧰 Gabaritos"],["kai","💡 Ideias de melhoria"],["smed","⏱️ Setups (SMED)"],["opl","📘 Instruções / OPL"],["sq","📋 Quadro diário"]];
 const SUBT={cal:MOD.cal.sub,gab:MOD.gab.sub,kai:MOD.kai.sub,opl:MOD.opl.sub,smed:"Reduzir o tempo de mudança de série: separar o que se pode fazer com a máquina a trabalhar",sq:"Reunião diária de 5 minutos: Segurança, Qualidade, Entregas, Custos e Pessoas"};
@@ -600,6 +633,7 @@ function render(){
   $("sync").textContent=carregou.size>=3?"Atualizado em tempo real":"A carregar dados…";
   if(carregou.size<3) return;
   document.querySelectorAll(".dono").forEach(x=>x.hidden=!isDono);
+  atualizaLET();
   $("bNovo").hidden=!isDono||TAB==="sq";
   for(const k of ["cal","gab","kai","opl"]){ const n=MOD[k].badge(lista(k)); $("b-"+k).textContent=n; $("b-"+k).hidden=!n; }
   if(MOD[TAB]) renderLista(TAB); else if(TAB==="smed") renderSMED(); else renderSQ();

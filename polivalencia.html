@@ -329,7 +329,7 @@ function render(){
   if(isDono){
     $("listaPostos").innerHTML=postos.map((p,i)=>`<div class="pl"><span class="muted small">${i+1}.</span><span class="n">${esc(p.nome)}</span>
       <label class="small">Mín. <input type="number" min="1" max="20" value="${+p.min||2}" data-min="${p.id}" style="width:60px"></label>
-      <button type="button" title="Subir" data-up="${p.id}">⬆️</button><button type="button" title="Tirar da matriz" data-del="${p.id}">🗑️</button></div>`).join("")||'<p class="muted small">Sem postos.</p>';
+      <button type="button" title="Mudar o nome" data-ren="${p.id}">✏️</button><button type="button" title="Subir" data-up="${p.id}">⬆️</button><button type="button" title="Tirar da matriz" data-del="${p.id}">🗑️</button></div>`).join("")||'<p class="muted small">Sem postos.</p>';
     const semMaq=D.maquinas.filter(m=>m.ativa!==false&&!postos.some(p=>p.maqId===m.id));
     $("bImp").hidden=!semMaq.length; $("bImp").textContent="⬇️ Trazer as máquinas ("+semMaq.length+")";
   }
@@ -364,6 +364,7 @@ $("listaPostos").addEventListener("change",e=>{
 });
 $("listaPostos").addEventListener("click",e=>{
   const b=e.target.closest("button"); if(!b) return; const {postos}=P();
+  if(b.dataset.ren){ const p=postos.find(x=>x.id===b.dataset.ren); const n=p&&prompt("Novo nome do posto:",p.nome); if(n&&n.trim()&&n.trim()!==p.nome) gravarPostos(postos.map(x=>x.id===p.id?{...x,nome:n.trim()}:x)); return; }
   if(b.dataset.del){ const p=postos.find(x=>x.id===b.dataset.del); if(p&&confirm('Tirar "'+p.nome+'" da matriz?')) gravarPostos(postos.filter(x=>x.id!==p.id)); }
   if(b.dataset.up){ const i=postos.findIndex(x=>x.id===b.dataset.up); if(i>0){const a=postos.slice();[a[i-1],a[i]]=[a[i],a[i-1]];gravarPostos(a);} }
 });

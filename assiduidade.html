@@ -210,11 +210,11 @@ details.ant summary{cursor:pointer;font-weight:600;padding:4px 0}
   <button class="btn sec hide" id="lkCancel">Cancelar</button>
   <p id="lkErr"></p>
   <a href="#" id="lkEsq" class="small hide" style="color:var(--pri)">Esqueci-me da palavra-passe</a>
-  <div class="small" style="margin-top:14px;opacity:.6">versão 21/12c · jornada 8h</div>
+  <div class="small" style="margin-top:14px;opacity:.6">versão 22/12 · jornada 8h</div>
 </div></div>
 <header>
   <span class="logo"><img src="" data-logo alt="EFAFLU"></span>
-  <h1>Gestão Parque Máquinas <span style="font-size:11px;font-weight:500;opacity:.7;vertical-align:middle" title="Versão da app">v21/12c</span></h1>
+  <h1>Gestão Parque Máquinas <span style="font-size:11px;font-weight:500;opacity:.7;vertical-align:middle" title="Versão da app">v22/12</span></h1>
   <span id="estado">A carregar…</span>
   <a href="index.html">← Parque Máquinas EFAFLU</a>
   <button class="btn sec" style="padding:6px 12px" onclick="bloquear()">🔒 Sair</button>
@@ -230,7 +230,7 @@ details.ant summary{cursor:pointer;font-weight:600;padding:4px 0}
     <button data-t="rel">⏱️ Relógio<span class="badge hide" id="nTimers"></span></button>
     <button data-t="mapa">🏖️ Mapa</button>
     <button data-t="pes">🦺 Formações e EPIs<span class="badge hide" id="nPes"></span></button>
-    <button data-t="maq">🚜 Máquinas<span class="badge hide" id="nMaq"></span></button>
+    <button data-t="maq">⚙️ Máquinas<span class="badge hide" id="nMaq"></span></button>
     <button data-t="hist">📋 Histórico</button>
     <button data-t="col">👥 Colaboradores</button>
   </div>
@@ -585,7 +585,7 @@ details.ant summary{cursor:pointer;font-weight:600;padding:4px 0}
         <div class="wrap" style="margin-top:8px"><table class="tbl"><thead><tr><th>Data</th><th>Máquina</th><th>Operador</th><th>Horário</th><th>Horas</th><th>Obs.</th><th></th></tr></thead><tbody id="tbUs"></tbody></table></div></details>
     </div>
     <div class="card">
-      <h2>🚜 Máquinas</h2>
+      <h2>⚙️ Máquinas</h2>
       <div class="row w" style="margin-bottom:12px">
         <div style="max-width:140px"><label>Código</label><input id="mqCod" placeholder="ex.: EMP-01"></div>
         <div><label>Nome / modelo</label><input id="mqNome" placeholder="ex.: Empilhador Toyota 2.5t"></div>
@@ -2041,6 +2041,27 @@ async function guardarUs(){
   await salvar(COL_USO,{id:uid(),maqId,colId,data,hIni:$('usIni').value,hFim:$('usFim').value,horas,obs:$('usObs').value.trim()});
   ['usIni','usFim','usHoras','usObs'].forEach(i=>$(i).value='');
 }
+// Editar um registo de utilização ou de avaria (abre um painel com os campos)
+const optMaq=sel=>maquinas.filter(m=>m.ativa!==false||m.id===sel).map(m=>`<option value="${m.id}"${m.id===sel?' selected':''}>${esc(nomeMaq(m.id))}</option>`).join('');
+const optCol=sel=>'<option value="">—</option>'+ordCol().filter(c=>c.ativo!==false||c.id===sel).map(c=>`<option value="${c.id}"${c.id===sel?' selected':''}>${esc(c.num)} – ${esc(c.nome)}</option>`).join('');
+function editarUs(id){ const u=usos.find(x=>x.id===id); if(!u) return;
+  abrirPainel('✏️ Editar utilização',`<div class="row"><div><label>Máquina</label><select id="euMaq">${optMaq(u.maqId)}</select></div><div><label>Colaborador</label><select id="euCol">${optCol(u.colId)}</select></div></div>
+    <div class="row"><div><label>Data</label><input type="date" id="euData" value="${esc(u.data)}"></div><div><label>Início</label><input type="time" id="euIni" value="${esc(u.hIni||'')}"></div><div><label>Fim</label><input type="time" id="euFim" value="${esc(u.hFim||'')}"></div><div><label>Horas</label><input type="number" step="0.25" min="0" id="euHoras" value="${u.horas||''}"></div></div>
+    <label>Observações</label><input id="euObs" value="${esc(u.obs||'')}">
+    <div class="acoes" style="justify-content:flex-end"><button class="btn" onclick="guardarEdUs('${id}')">💾 Guardar</button></div>`); }
+async function guardarEdUs(id){ const u=usos.find(x=>x.id===id); const a=$('euIni').value,b=$('euFim').value;
+  const horas=parseFloat($('euHoras').value)||(a&&b?Math.round(minsTrab(a,b)/60*100)/100:0); if(!horas) return aviso('Indica as horas.');
+  await salvar(COL_USO,{...u,maqId:$('euMaq').value,colId:$('euCol').value,data:$('euData').value||u.data,hIni:a,hFim:b,horas,obs:$('euObs').value.trim()}); fecharPainel(); }
+function editarAv(id){ const a=avarias.find(x=>x.id===id); if(!a) return; const res=a.estado==='resolvida';
+  abrirPainel('✏️ Editar avaria',`<div class="row"><div><label>Máquina</label><select id="eaMaq">${optMaq(a.maqId)}</select></div><div><label>Reportada por</label><select id="eaCol">${optCol(a.colId)}</select></div><div style="max-width:180px"><label>Data</label><input type="date" id="eaData" value="${esc(a.data)}"></div></div>
+    <label>Descrição</label><input id="eaDesc" value="${esc(a.descricao||'')}">
+    <div class="row"><div style="max-width:200px"><label>Estado</label><select id="eaEst"><option value="aberta"${res?'':' selected'}>Em aberto</option><option value="resolvida"${res?' selected':''}>Resolvida</option></select></div>
+      <div style="max-width:180px"><label>Resolvida a</label><input type="date" id="eaRes" value="${esc(a.resolvidaEm||'')}"></div><div><label>O que foi feito</label><input id="eaSol" value="${esc(a.solucao||'')}"></div></div>
+    <div class="acoes" style="justify-content:flex-end"><button class="btn" onclick="guardarEdAv('${id}')">💾 Guardar</button></div>`); }
+async function guardarEdAv(id){ const a=avarias.find(x=>x.id===id), est=$('eaEst').value, desc=$('eaDesc').value.trim(); if(!desc) return aviso('Descreve a avaria.');
+  const o={...a,maqId:$('eaMaq').value,colId:$('eaCol').value,data:$('eaData').value||a.data,descricao:desc,estado:est,solucao:$('eaSol').value.trim()};
+  if(est==='resolvida') o.resolvidaEm=$('eaRes').value||hoje(); else { delete o.resolvidaEm; }
+  await salvar(COL_AVA,o); fecharPainel(); }
 async function apagarUs(id){ if(await perguntar('Apagar este registo de utilização?','🗑️ Apagar','Não')) await apagar(COL_USO,id); }
 async function guardarAv(){
   const maqId=$('avMaq').value, desc=$('avDesc').value.trim();
@@ -2064,7 +2085,7 @@ function cartaoAv(a){
   const dd=a.estado==='resolvida'?0:-diasAte(a.data);
   return `<div class="lemb"><div class="nm"><b>${esc(nomeMaq(a.maqId))}</b> · <span class="small">${dataPT(a.data)}${a.colId?' · reportada por '+esc(nomeCol(a.colId).nome):''}</span><br>${esc(a.descricao)}
     ${a.estado==='resolvida'?`<div class="small" style="color:var(--extra)">✔️ Resolvida a ${dataPT(a.resolvidaEm)}${a.solucao?': '+esc(a.solucao):''}</div>`:`<div class="small" style="color:var(--falta)">Em aberto há ${fmtD(dd)}</div>`}</div>
-    ${a.estado!=='resolvida'?`<button class="btn w" onclick="resolverAv('${a.id}')">✔️ Resolver</button>`:''}<button class="del" onclick="apagarAv('${a.id}')">🗑️</button></div>`;
+    ${a.estado!=='resolvida'?`<button class="btn w" onclick="resolverAv('${a.id}')">✔️ Resolver</button>`:''}<button class="del" title="Editar" onclick="editarAv('${a.id}')">✏️</button><button class="del" onclick="apagarAv('${a.id}')">🗑️</button></div>`;
 }
 function renderMaq(){
   const m=$('usMes').value, uM=usos.filter(u=>u.data.slice(0,7)===m);
@@ -2073,7 +2094,7 @@ function renderMaq(){
   hBars('usPorMaq', soma(uM,'maqId').map(([id,v])=>({id:'',n:nomeMaq(id),num:'',v})), 'var(--sab)', 'Sem utilizações neste mês.');
   hBars('usPorCol', soma(uM,'colId').map(([id,v])=>({id,n:nomeCol(id).nome,num:nomeCol(id).num,v})), 'var(--extra)', 'Sem utilizações neste mês.');
   $('tbUs').innerHTML = uM.length ? uM.sort((a,b)=>b.data.localeCompare(a.data)).map(u=>`<tr><td style="white-space:nowrap">${dataPT(u.data)}</td><td>${esc(nomeMaq(u.maqId))}</td><td>${esc(nomeCol(u.colId).nome)}</td>
-    <td style="white-space:nowrap">${u.hIni&&u.hFim?esc(u.hIni)+'–'+esc(u.hFim):''}</td><td class="n">${hm(u.horas)}</td><td>${esc(u.obs||'')}</td><td><button class="del" onclick="apagarUs('${u.id}')">🗑️</button></td></tr>`).join('')
+    <td style="white-space:nowrap">${u.hIni&&u.hFim?esc(u.hIni)+'–'+esc(u.hFim):''}</td><td class="n">${hm(u.horas)}</td><td>${esc(u.obs||'')}</td><td style="white-space:nowrap"><button class="del" title="Editar" onclick="editarUs('${u.id}')">✏️</button><button class="del" onclick="apagarUs('${u.id}')">🗑️</button></td></tr>`).join('')
     : '<tr><td colspan="7" class="vazio">Sem utilizações neste mês.</td></tr>';
   const ab=avarias.filter(a=>a.estado!=='resolvida').sort((a,b)=>a.data.localeCompare(b.data)), rs=avarias.filter(a=>a.estado==='resolvida').sort((a,b)=>(b.resolvidaEm||'').localeCompare(a.resolvidaEm||''));
   $('avAbertas').innerHTML = ab.length ? ab.map(cartaoAv).join('') : '<div class="vazio">Sem avarias em aberto. 👍</div>';

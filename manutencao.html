@@ -208,9 +208,11 @@
       <form class="frm" id="s5ZForm">
         <label class="w">Zona<input id="s5ZNome" required placeholder="ex.: Zona CNC, Armazém de ferramentas, Bancada de montagem"></label>
         <label>Responsável<select id="s5ZResp"><option value="">—</option></select></label>
-        <button class="btn" type="submit">➕ Juntar</button>
+        <button class="btn" type="submit" id="s5ZOk">➕ Juntar</button>
+        <button class="btn sec" type="button" id="s5ZCanc" hidden>Cancelar</button>
       </form>
       <div id="s5ZLista"></div>
+      <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="btn sm sec" type="button" id="s5Perg">✏️ Alterar as perguntas da auditoria</button><span class="muted small">Adapta as 20 perguntas à realidade da EFAFLU.</span></div>
     </section>
   </section>
 
@@ -231,7 +233,7 @@
 </main>
 
 <dialog id="dlgS5"><form method="dialog" class="dlg" id="s5Form">
-  <h3>🧹 Auditoria 5S</h3>
+  <h3 id="s5Tit">🧹 Auditoria 5S</h3>
   <div class="frm">
     <label class="w">Zona ou máquina<select id="s5AZona" required></select></label>
     <label>Data<input type="date" id="s5AData" required></label>
@@ -240,6 +242,11 @@
   <div class="q5" id="s5Q"></div>
   <div class="frm"><label class="w">Ações a fazer / observações<textarea id="s5AObs" placeholder="ex.: Etiquetar prateleiras das fresas; retirar peças sucatadas do corredor"></textarea></label></div>
   <div class="bts"><b id="s5ATot" style="margin-right:auto;align-self:center"></b><button class="btn sec" value="cancel" formnovalidate>Cancelar</button><button class="btn" id="s5AOk" value="ok">💾 Guardar auditoria</button></div>
+</form></dialog>
+
+<dialog id="dlgG"><form method="dialog" class="dlg" id="gForm">
+  <h3 id="gTit"></h3><div id="gCorpo" style="display:grid;gap:8px;max-height:65vh;overflow:auto"></div>
+  <div class="bts"><button class="btn sec" value="cancel" formnovalidate>Fechar</button><button class="btn" id="gOk" value="ok">💾 Guardar</button></div>
 </form></dialog>
 
 <dialog id="dlgSeg"><form method="dialog" class="dlg" id="segForm">
@@ -415,7 +422,7 @@ function renderTPM(){
   if(isDono){
     const ms=maqsAtivas(), sm=$("tpmMaq"), vm=sm.value;
     sm.innerHTML=ms.map(m=>`<option value="${m.id}">${esc((m.codigo?m.codigo+" – ":"")+m.nome)}</option>`).join("")||'<option value="">(regista primeiro as máquinas)</option>'; if(ms.some(m=>m.id===vm)) sm.value=vm;
-    $("tpmPlano").innerHTML=T.length?`<table class="t"><thead><tr><th>Máquina</th><th>Tarefa</th><th>Freq.</th><th>Quem</th><th class="n">Feita</th><th></th></tr></thead><tbody>${E.map(x=>`<tr><td>${esc(nomeMaq(x.t.maqId))}</td><td>${esc(x.t.tarefa)}</td><td>${FREQ[x.t.freq]||x.t.freq+" d"}</td><td>${QUEM[x.t.quem]||""}</td><td class="n">${x.n}×</td><td class="n" style="white-space:nowrap"><button class="ic" title="Editar tarefa" data-edtar="${x.t.id}">✏️</button><button class="ic" title="Tirar do plano" data-deltar="${x.t.id}">🗑️</button></td></tr>`).join("")}</tbody></table>`:"";
+    $("tpmPlano").innerHTML=T.length?`<table class="t"><thead><tr><th>Máquina</th><th>Tarefa</th><th>Freq.</th><th>Quem</th><th class="n">Feita</th><th></th></tr></thead><tbody>${E.map(x=>`<tr><td>${esc(nomeMaq(x.t.maqId))}</td><td>${esc(x.t.tarefa)}</td><td>${FREQ[x.t.freq]||x.t.freq+" d"}</td><td>${QUEM[x.t.quem]||""}</td><td class="n"><button class="ic" style="font-size:14px;font-weight:700;color:var(--pri)" data-hist="${x.t.id}" title="Ver e corrigir o histórico">${x.n}× 📜</button></td><td class="n" style="white-space:nowrap"><button class="ic" title="Editar tarefa" data-edtar="${x.t.id}">✏️</button><button class="ic" title="Tirar do plano" data-deltar="${x.t.id}">🗑️</button></td></tr>`).join("")}</tbody></table>`:"";
   }
 }
 $("tpmFMaq").onchange=renderTPM; $("tpmFEst").onchange=renderTPM;
@@ -450,7 +457,23 @@ $("tpmSug").onclick=async()=>{
   if(!Object.keys(novas).length){alert("Esta máquina já tem as tarefas típicas.");return;}
   if(confirm("Juntar "+Object.keys(novas).length+" tarefas típicas à máquina "+nomeMaq(maqId)+"?\nDepois podes apagar as que não se aplicam.")) gravar("tpm",{tar:novas});
 };
+function histTPM(tid){
+  const t=tarefas().find(x=>x.id===tid); if(!t) return; const H=registos().filter(r=>r.t===tid).sort((a,b)=>b.d.localeCompare(a.d));
+  dlgG("📜 "+t.tarefa+" – "+nomeMaq(t.maqId), (H.length?H.map(r=>`<div style="display:flex;gap:8px;align-items:center;border-bottom:1px solid var(--line);padding:4px 0">
+      <input type="date" data-hd="${r.id}" data-ano="${r.ano}" value="${r.d}" style="font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:8px">
+      <input data-ho="${r.id}" value="${esc(r.obs||"")}" placeholder="Observação" style="flex:1;font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:8px">
+      <label class="small" style="display:inline-flex;gap:4px;align-items:center"><input type="checkbox" data-hx="${r.id}"> apagar</label></div>`).join(""):'<p class="vazio">Ainda não foi feita nenhuma vez.</p>')
+    +`<div style="display:flex;gap:8px;align-items:center;margin-top:6px"><b>➕ Juntar uma vez feita:</b><input type="date" id="hNova" style="font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:8px"></div>`,
+    async()=>{ const ops={};
+      H.forEach(r=>{ const del=document.querySelector(`[data-hx="${r.id}"]`).checked, nd=document.querySelector(`[data-hd="${r.id}"]`).value, ob=document.querySelector(`[data-ho="${r.id}"]`).value.trim();
+        if(del){ (ops["tpm_reg_"+r.ano]=ops["tpm_reg_"+r.ano]||{})[r.id]=APAGAR(); return; }
+        if(nd&&nd.slice(0,4)!==r.ano){ (ops["tpm_reg_"+r.ano]=ops["tpm_reg_"+r.ano]||{})[r.id]=APAGAR(); (ops["tpm_reg_"+nd.slice(0,4)]=ops["tpm_reg_"+nd.slice(0,4)]||{})[r.id]={t:tid,d:nd,obs:ob,por:r.por||meuEmail}; }
+        else if(nd!==r.d||ob!==(r.obs||"")) (ops["tpm_reg_"+r.ano]=ops["tpm_reg_"+r.ano]||{})[r.id]={d:nd||r.d,obs:ob}; });
+      const nv=$("hNova").value; if(nv) (ops["tpm_reg_"+nv.slice(0,4)]=ops["tpm_reg_"+nv.slice(0,4)]||{})[uid()]={t:tid,d:nv,por:meuEmail};
+      for(const [d,r] of Object.entries(ops)) if(!await gravar(d,{r})) return false; });
+}
 $("tpmPlano").addEventListener("click",e=>{
+  const hb=e.target.closest("[data-hist]"); if(hb){ histTPM(hb.dataset.hist); return; }
   const ed=e.target.closest("[data-edtar]"); if(ed){ const t=tarefas().find(x=>x.id===ed.dataset.edtar); if(t) tpmModo(t); return; }
   const b=e.target.closest("[data-deltar]"); if(!b) return; const t=tarefas().find(x=>x.id===b.dataset.deltar);
   if(t&&confirm('Tirar do plano "'+t.tarefa+'"?')) gravar("tpm",{tar:{[t.id]:APAGAR()}});
@@ -479,17 +502,20 @@ $("tpmFolha").onclick=()=>{
 };
 
 /* ======================= 5S ======================= */
-const S5=[
+const S5_BASE=[
   {s:"1S · Separar",c:"#d64545",q:["Só está na zona o material necessário ao trabalho","Não há sucata, peças velhas ou ferramentas sem uso","O que não é preciso está identificado (etiqueta vermelha)","Corredores, saídas e extintores estão livres"]},
   {s:"2S · Arrumar",c:"#e0a33a",q:["Cada coisa tem um lugar definido e identificado","As ferramentas estão no seu lugar (quadro sombra)","Os materiais são fáceis de encontrar e de tirar","As marcações no chão estão visíveis e respeitadas"]},
   {s:"3S · Limpar",c:"#1e9e5a",q:["Chão e máquinas limpos (sem aparas, óleo ou água)","Há material de limpeza disponível e arrumado","As fontes de sujidade estão identificadas e controladas","As máquinas são limpas segundo o plano"]},
   {s:"4S · Normalizar",c:"#0f8a9c",q:["Há fotos ou normas do estado padrão da zona","Etiquetas e identificações estão em bom estado","Instruções de trabalho visíveis e atualizadas","O quadro da zona está atualizado"]},
   {s:"5S · Manter",c:"#6b4fbb",q:["As auditorias 5S são feitas com regularidade","As ações das auditorias anteriores foram feitas","A equipa cumpre as regras sem ser lembrada","Os EPI são usados corretamente"]}
 ];
+// Perguntas: as de base, trocadas pelas que tu alterares (guardadas em s5.perg como "nºS_nºpergunta")
+let S5=S5_BASE;
+const atualizaS5=()=>{ const pg=doc("s5").perg||{}; S5=S5_BASE.map((x,i)=>({...x,q:x.q.map((q,j)=>(pg[i+"_"+j]||q))})); };
 const zonas=()=>Object.entries(doc("s5").zonas||{}).map(([id,z])=>({id,...z})).filter(z=>z&&z.nome).sort((a,b)=>a.nome.localeCompare(b.nome,"pt"));
 // O que se pode auditar: as zonas e as máquinas (as máquinas ficam com id "maq:<id>")
-const alvos=()=>zonas().map(z=>({...z,tipo:"zona"})).concat(maqsAtivas().map(m=>({id:"maq:"+m.id,nome:"🚜 "+(m.codigo?m.codigo+" – ":"")+m.nome,tipo:"maq"})));
-const nomeAlvo=id=>{ if(String(id).startsWith("maq:")) return "🚜 "+nomeMaq(id.slice(4)); const z=zonas().find(x=>x.id===id); return z?z.nome:"(zona apagada)"; };
+const alvos=()=>zonas().map(z=>({...z,tipo:"zona"})).concat(maqsAtivas().map(m=>({id:"maq:"+m.id,nome:"⚙️ "+(m.codigo?m.codigo+" – ":"")+m.nome,tipo:"maq"})));
+const nomeAlvo=id=>{ if(String(id).startsWith("maq:")) return "⚙️ "+nomeMaq(id.slice(4)); const z=zonas().find(x=>x.id===id); return z?z.nome:"(zona apagada)"; };
 const auds=()=>Object.entries(doc("s5").aud||{}).map(([id,a])=>({id,...a})).filter(a=>a&&a.d&&Array.isArray(a.n)).sort((a,b)=>b.d.localeCompare(a.d));
 const pctAud=a=>a.n.reduce((s,v)=>s+(+v||0),0)/(a.n.length*4);
 const pctS=(a,i)=>a.n.slice(i*4,i*4+4).reduce((s,v)=>s+(+v||0),0)/16;
@@ -520,18 +546,21 @@ function renderS5(){
   $("s5Lista").innerHTML=A.length?`<table class="t"><thead><tr><th>Data</th><th>Zona / máquina</th>${S5.map(s=>`<th class="n">${s.s.slice(0,2)}</th>`).join("")}<th class="n">Total</th><th>Ações / observações</th><th></th></tr></thead><tbody>${A.slice(0,60).map(a=>`<tr>
     <td>${dPT(a.d)}</td><td>${esc(nomeAlvo(a.zona))}</td>${S5.map((s,i)=>`<td class="n">${p0(pctS(a,i))}</td>`).join("")}
     <td class="n"><span class="st ${clsPct(pctAud(a))}">${p0(pctAud(a))}</span></td><td style="max-width:320px">${esc(a.obs||"")}</td>
-    <td class="n" style="white-space:nowrap"><button class="ic" data-praud="${a.id}" title="Imprimir esta auditoria">🖨️</button>${isDono?`<button class="ic" data-delaud="${a.id}" title="Apagar">🗑️</button>`:""}</td></tr>`).join("")}</tbody></table>`:'<p class="vazio">Ainda não há auditorias.</p>';
+    <td class="n" style="white-space:nowrap"><button class="ic" data-praud="${a.id}" title="Imprimir esta auditoria">🖨️</button>${isDono?`<button class="ic" data-edaud="${a.id}" title="Editar">✏️</button><button class="ic" data-delaud="${a.id}" title="Apagar">🗑️</button>`:""}</td></tr>`).join("")}</tbody></table>`:'<p class="vazio">Ainda não há auditorias.</p>';
   if(isDono){
     const cs=colsAtivos(); $("s5ZResp").innerHTML='<option value="">—</option>'+cs.map(c=>`<option value="${c.id}">${esc(c.nome)}</option>`).join("");
-    $("s5ZLista").innerHTML=Z0.map(z=>`<div style="display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)"><span style="flex:1"><b>${esc(z.nome)}</b>${z.resp?' <span class="muted small">· '+esc(nomeCol(z.resp))+'</span>':""}</span><button class="ic" data-edz="${z.id}" title="Mudar o nome">✏️</button><button class="ic" data-delz="${z.id}" title="Apagar zona">🗑️</button></div>`).join("")
+    $("s5ZLista").innerHTML=Z0.map(z=>`<div style="display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)"><span style="flex:1"><b>${esc(z.nome)}</b>${z.resp?' <span class="muted small">· '+esc(nomeCol(z.resp))+'</span>':""}</span><button class="ic" data-edz="${z.id}" title="Editar">✏️</button><button class="ic" data-delz="${z.id}" title="Apagar zona">🗑️</button></div>`).join("")
       +'<p class="muted small" style="margin:8px 0 0">As máquinas registadas também aparecem na lista quando fazes uma auditoria, não é preciso juntá-las aqui.</p>';
   }
 }
+let zEdit=null;
+const zModo=z=>{ zEdit=z?z.id:null; $("s5ZOk").textContent=z?"💾 Guardar alteração":"➕ Juntar"; $("s5ZCanc").hidden=!z; $("s5ZNome").value=z?z.nome:""; $("s5ZResp").value=z?(z.resp||""):""; if(z) $("s5ZNome").focus(); };
+$("s5ZCanc").onclick=()=>zModo(null);
 $("s5ZForm").addEventListener("submit",async e=>{e.preventDefault();const nome=$("s5ZNome").value.trim();if(!nome)return;
-  if(zonas().some(z=>z.nome.toLowerCase()===nome.toLowerCase())){alert("Essa zona já existe.");return;}
-  if(await gravar("s5",{zonas:{[uid()]:{nome,resp:$("s5ZResp").value}}})) $("s5ZNome").value="";});
+  if(zonas().some(z=>z.id!==zEdit&&z.nome.toLowerCase()===nome.toLowerCase())){alert("Essa zona já existe.");return;}
+  if(await gravar("s5",{zonas:{[zEdit||uid()]:{nome,resp:$("s5ZResp").value}}})) zModo(null);});
 $("s5ZLista").addEventListener("click",e=>{
-  const ed=e.target.closest("[data-edz]"); if(ed){ const z=zonas().find(x=>x.id===ed.dataset.edz); if(!z) return; const n=prompt("Novo nome da zona:",z.nome); if(n&&n.trim()&&n.trim()!==z.nome) gravar("s5",{zonas:{[z.id]:{nome:n.trim()}}}); return; }
+  const ed=e.target.closest("[data-edz]"); if(ed){ const z=zonas().find(x=>x.id===ed.dataset.edz); if(z) zModo(z); return; }
   const b=e.target.closest("[data-delz]");if(!b)return;const z=zonas().find(x=>x.id===b.dataset.delz);
   if(z&&confirm('Apagar a zona "'+z.nome+'"? As auditorias antigas ficam guardadas.'))gravar("s5",{zonas:{[z.id]:APAGAR()}});});
 function folhaS5(a){ // a = auditoria (ou null para folha em branco)
@@ -545,24 +574,37 @@ $("s5PrL").onclick=()=>{ const A=auds(), Z=zonas().concat(alvos().filter(x=>x.ti
   imprimir("🧹 Auditorias 5S – resumo",dPT(HOJE),`<h2>Última auditoria por zona / máquina</h2><table><thead><tr><th>Zona / máquina</th><th>Data</th>${S5.map(s=>`<th class="n">${s.s}</th>`).join("")}<th class="n">Total</th></tr></thead><tbody>${Z.map(z=>{const a=A.find(x=>x.zona===z.id);return a?`<tr><td>${esc(z.nome)}</td><td>${dPT(a.d)}</td>${S5.map((s,i)=>`<td class="n">${p0(pctS(a,i))}</td>`).join("")}<td class="n"><span class="st ${clsPct(pctAud(a))}">${p0(pctAud(a))}</span></td></tr>`:`<tr><td>${esc(z.nome)}</td><td colspan="7">sem auditoria</td></tr>`;}).join("")}</tbody></table>
   <h2>Todas as auditorias</h2><table><thead><tr><th>Data</th><th>Zona / máquina</th><th class="n">Total</th><th>Ações / observações</th></tr></thead><tbody>${A.map(a=>`<tr><td>${dPT(a.d)}</td><td>${esc(nomeAlvo(a.zona))}</td><td class="n">${p0(pctAud(a))}</td><td>${esc(a.obs||"")}</td></tr>`).join("")}</tbody></table>`,true); };
 $("s5Lista").addEventListener("click",e=>{const pr=e.target.closest("[data-praud]");if(pr){const a=auds().find(x=>x.id===pr.dataset.praud);if(a)imprimir("🧹 Auditoria 5S – "+nomeAlvo(a.zona),dPT(a.d),folhaS5(a),false,["Auditor","Responsável da zona","Data"]);return;}
+  const ed=e.target.closest("[data-edaud]"); if(ed){ const a=auds().find(x=>x.id===ed.dataset.edaud); if(a) abrirAud(a); return; }
   const b=e.target.closest("[data-delaud]");if(!b)return;if(confirm("Apagar esta auditoria?"))gravar("s5",{aud:{[b.dataset.delaud]:APAGAR()}});});
-let s5Notas=[];
+let s5Notas=[], s5Edit=null;
 function s5Tot(){const f=s5Notas.filter(v=>v!=null);$("s5ATot").textContent=f.length?"Total: "+p0(f.reduce((s,v)=>s+v,0)/(20*4))+(f.length<20?" ("+f.length+"/20 respondidas)":""):"";}
-$("s5Nova").onclick=()=>{
+$("s5Nova").onclick=()=>abrirAud(null);
+function abrirAud(A0){
+  s5Edit=A0?A0.id:null;
   const Z=zonas(), M=alvos().filter(x=>x.tipo==="maq"); if(!Z.length&&!M.length){alert("Junta primeiro as zonas a auditar (em baixo) ou regista as máquinas.");return;}
   $("s5AZona").innerHTML=(Z.length?`<optgroup label="Zonas">${Z.map(z=>`<option value="${z.id}">${esc(z.nome)}</option>`).join("")}</optgroup>`:"")
     +(M.length?`<optgroup label="Máquinas">${M.map(m=>`<option value="${m.id}">${esc(m.nome)}</option>`).join("")}</optgroup>`:""); $("s5AData").value=HOJE; $("s5AObs").value="";
-  s5Notas=Array(20).fill(null);
-  $("s5Q").innerHTML=S5.map((s,i)=>`<fieldset><legend style="color:${s.c}">${s.s}</legend>${s.q.map((q,j)=>`<div class="qq"><span>${esc(q)}</span><span class="sc" data-i="${i*4+j}">${[0,1,2,3,4].map(v=>`<button type="button" data-v="${v}" aria-pressed="false">${v}</button>`).join("")}</span></div>`).join("")}</fieldset>`).join("");
+  s5Notas=A0?A0.n.slice():Array(20).fill(null);
+  if(A0){ if(![...$("s5AZona").options].some(o=>o.value===A0.zona)) $("s5AZona").insertAdjacentHTML("afterbegin",`<option value="${esc(A0.zona)}">${esc(nomeAlvo(A0.zona))}</option>`); $("s5AZona").value=A0.zona; $("s5AData").value=A0.d; $("s5AObs").value=A0.obs||""; }
+  const cor=v=>v>=3?"var(--ok)":v===2?"var(--warn)":"var(--bad)";
+  $("s5Q").innerHTML=S5.map((s,i)=>`<fieldset><legend style="color:${s.c}">${s.s}</legend>${s.q.map((q,j)=>`<div class="qq"><span>${esc(q)}</span><span class="sc" data-i="${i*4+j}">${[0,1,2,3,4].map(v=>{const on=s5Notas[i*4+j]===v;return `<button type="button" data-v="${v}" aria-pressed="${on}"${on?` style="background:${cor(v)}"`:""}>${v}</button>`;}).join("")}</span></div>`).join("")}</fieldset>`).join("");
+  $("s5Tit").textContent=A0?"🧹 Editar auditoria 5S":"🧹 Auditoria 5S";
   s5Tot(); $("dlgS5").showModal();
-};
+}
 $("s5Q").addEventListener("click",e=>{const b=e.target.closest("button[data-v]");if(!b)return;const sc=b.parentElement,i=+sc.dataset.i,v=+b.dataset.v;s5Notas[i]=v;
   sc.querySelectorAll("button").forEach(x=>{const on=x===b;x.setAttribute("aria-pressed",String(on));x.style.background=on?(v>=3?"var(--ok)":v===2?"var(--warn)":"var(--bad)"):"";});s5Tot();});
 $("s5AOk").addEventListener("click",async e=>{
   e.preventDefault(); const falta=s5Notas.filter(v=>v==null).length;
   if(falta&&!confirm("Faltam "+falta+" pergunta(s) por pontuar. Contam como 0. Guardar mesmo assim?"))return;
-  if(await gravar("s5",{aud:{[uid()]:{zona:$("s5AZona").value,d:$("s5AData").value||HOJE,n:s5Notas.map(v=>v||0),obs:$("s5AObs").value.trim(),por:meuEmail}}})) $("dlgS5").close();
+  if(await gravar("s5",{aud:{[s5Edit||uid()]:{zona:$("s5AZona").value,d:$("s5AData").value||HOJE,n:s5Notas.map(v=>v||0),obs:$("s5AObs").value.trim(),por:meuEmail}}})) $("dlgS5").close();
 });
+
+let gGuardar=null;
+function dlgG(tit,html,guardar){ $("gTit").textContent=tit; $("gCorpo").innerHTML=html; gGuardar=guardar; $("gOk").hidden=!guardar; $("dlgG").showModal(); }
+$("gOk").addEventListener("click",async e=>{ e.preventDefault(); if(gGuardar&&await gGuardar()!==false) $("dlgG").close(); });
+$("s5Perg").onclick=()=>dlgG("✏️ Perguntas da auditoria 5S",S5.map((s,i)=>`<b style="color:${s.c}">${s.s}</b>${s.q.map((q,j)=>`<input data-pg="${i}_${j}" value="${esc(q)}" style="font:inherit;font-size:14px;padding:7px 9px;border:1px solid var(--line);border-radius:8px">`).join("")}`).join("")
+  +'<p class="muted small" style="margin:0">Deixa uma pergunta em branco para voltar ao texto original. As auditorias antigas mantêm as notas.</p>',
+  async()=>{ const o={}; document.querySelectorAll("[data-pg]").forEach(i=>{ const [a,b]=i.dataset.pg.split("_"), base=S5_BASE[a].q[b], v=i.value.trim(); o[i.dataset.pg]=v&&v!==base?v:APAGAR(); }); return gravar("s5",{perg:o}); });
 
 /* ======================= SEGURANÇA ======================= */
 const TIPOS={cond:{t:"Condição insegura",c:"#0f8a9c"},quase:{t:"Quase-acidente",c:"#e0a33a"},inc:{t:"Incidente (só danos materiais)",c:"#c27712"},acs:{t:"Acidente sem baixa",c:"#d64545"},acb:{t:"Acidente com baixa",c:"#8e1f27"}};
@@ -637,7 +679,7 @@ function render(){
   if(carregou.size<3) return;
   ferCache={};
   document.querySelectorAll(".dono").forEach(x=>x.hidden=!isDono);
-  renderTPM(); renderS5(); renderSeg();
+  atualizaS5(); renderTPM(); renderS5(); renderSeg();
 }
 
 if(!window.firebase){$("sync").textContent="Sem ligação ao Firebase. Verifica a internet.";return;}
