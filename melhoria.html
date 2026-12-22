@@ -1,0 +1,642 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EFAFLU · Qualidade e Melhoria</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#b82d36">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+<style>
+  /* Qualidade e melhoria contínua: calibração, gabaritos, Kaizen, SMED, OPL e quadro SQDCP. */
+  :root{
+    --pri:#b82d36; --pri2:#8e1f27; --bg:#f3f5f8; --card:#fff; --txt:#1d2433; --muted:#6b7385; --line:#e2e6ee; --soft:#f7f8fb;
+    --ok:#1e9e5a; --ok-soft:#e5f5ec; --warn:#c27712; --warn-soft:#fbf1e1; --bad:#d64545; --bad-soft:#fbe7e7; --info:#0f8a9c; --info-soft:#e2f3f5;
+    --sab:#7a4fd6; --r:12px;
+    color-scheme:light;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--txt);font-size:15px;line-height:1.45}
+  [hidden]{display:none!important}
+  .band{background:linear-gradient(90deg,var(--pri2),var(--pri));color:#fff}
+  .band .in{max-width:1180px;margin:0 auto;padding:20px 16px 18px;display:flex;flex-wrap:wrap;gap:8px 20px;align-items:flex-end;justify-content:space-between}
+  .band h1{margin:0;font-size:24px;font-weight:700;letter-spacing:-.01em}
+  .band p{margin:2px 0 0;opacity:.85}
+  .band .sync{font-size:13px;opacity:.85}
+  main{max-width:1180px;margin:0 auto;padding:18px 16px 40px;display:grid;gap:18px}
+  h2{font-size:16px;margin:0}
+  .muted{color:var(--muted)}
+  .small{font-size:13px}
+  .num{font-variant-numeric:tabular-nums}
+
+  .kpis{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr))}
+  .kpi{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;display:grid;gap:4px;text-decoration:none;color:inherit;transition:border-color .15s}
+  a.kpi:hover{border-color:var(--pri)}
+  .kpi .k{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;font-weight:600}
+  .kpi .v{font-size:30px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}
+  .kpi .s{font-size:13px;color:var(--muted)}
+  .kpi.ok .v{color:var(--ok)} .kpi.warn .v{color:var(--warn)} .kpi.bad .v{color:var(--bad)}
+  .meter{height:8px;border-radius:99px;background:var(--line);overflow:hidden;display:flex;margin-top:2px}
+  .meter i{display:block;height:100%}
+
+  .grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,22rem),1fr));align-items:start}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px 18px;display:grid;gap:12px;min-width:0}
+  .card-h{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+  .card-h a{font-size:13px;color:var(--pri);text-decoration:none;font-weight:600;white-space:nowrap}
+  .card-h a:hover{text-decoration:underline}
+
+  .alerts{display:grid;gap:8px}
+  .al{display:flex;gap:12px;align-items:center;padding:10px 12px;border-radius:10px;text-decoration:none;color:inherit;border:1px solid transparent}
+  .al:hover{border-color:currentColor}
+  .al .n{font-size:20px;font-weight:700;min-width:2.2rem;text-align:center;font-variant-numeric:tabular-nums}
+  .al .t{flex:1;min-width:0}
+  .al .t b{display:block;font-size:14px}
+  .al .t small{color:var(--muted);font-size:12.5px}
+  .al .go{font-size:13px;opacity:.7}
+  .al.bad{background:var(--bad-soft);color:var(--bad)} .al.warn{background:var(--warn-soft);color:var(--warn)} .al.info{background:var(--info-soft);color:var(--info)}
+  .al .t b, .al .t small{color:var(--txt)}
+  .allgood{padding:14px;border-radius:10px;background:var(--ok-soft);color:var(--ok);font-weight:600}
+
+  .who{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+  .who li{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid var(--line);font-size:14px}
+  .who li:last-child{border-bottom:0}
+  .tag{display:inline-block;color:#fff;font-size:11.5px;font-weight:600;padding:2px 8px;border-radius:99px;white-space:nowrap}
+
+  .legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12.5px;color:var(--muted)}
+  .legend span{display:inline-flex;align-items:center;gap:6px}
+  .sw{width:10px;height:10px;border-radius:2px;display:inline-block}
+  .cols svg{width:100%;height:auto;display:block}
+  .cols text{font-size:13px;fill:var(--muted);font-family:inherit}
+
+  .mod{display:grid;gap:10px}
+  .mod .row{display:flex;justify-content:space-between;gap:10px;font-size:14px;border-bottom:1px solid var(--line);padding-bottom:6px}
+  .mod .row:last-child{border-bottom:0}
+  .mod .row b{font-variant-numeric:tabular-nums}
+  .big{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1}
+
+  .hoje-sum{font-size:15px;line-height:1.5}
+  .hoje-sum b{font-variant-numeric:tabular-nums}
+  .hl{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+  .hl li{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
+  .hl li:last-child{border-bottom:0}
+  .hl .ic{width:1.6rem;text-align:center;flex:none}
+  .hl .tx{flex:1;min-width:0}
+  .hl .tx small{display:block;color:var(--muted);font-size:12.5px}
+  .hl a{color:inherit;text-decoration:none}
+  .hl a:hover b{color:var(--pri)}
+  /* Login */
+  .login{position:fixed;inset:0;z-index:950;background:var(--pri);display:flex;align-items:center;justify-content:center;padding:16px}
+  .login form{background:#fff;border-radius:14px;padding:26px;width:100%;max-width:380px;display:grid;gap:12px;box-shadow:0 20px 50px rgba(0,0,0,.25)}
+  .login img{width:64px;height:64px;border-radius:12px;margin:0 auto}
+  .login h2{text-align:center;font-size:20px}
+  .login p{margin:0;text-align:center;color:var(--muted);font-size:14px}
+  .login label{display:grid;gap:4px;font-size:13px;color:var(--muted)}
+  .login input{font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:8px}
+  .btn{font:inherit;font-weight:600;padding:10px 14px;border-radius:8px;border:1px solid var(--pri);background:var(--pri);color:#fff;cursor:pointer}
+  .link{background:none;border:0;color:var(--pri);font:inherit;font-size:13px;cursor:pointer;padding:0}
+  .err{color:var(--bad);font-size:13.5px;min-height:1em;text-align:center}
+  a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid var(--pri);outline-offset:2px}
+  @media print{.band{background:#fff;color:#000}.login{display:none!important}}
+  /* Qualidade e melhoria contínua */
+  .btn.sm{padding:5px 10px;font-size:13px}
+  .btn.sec{background:#fff;color:var(--pri)}
+  .btn.ok{background:var(--ok);border-color:var(--ok)}
+  .tabs{display:flex;gap:6px;flex-wrap:wrap}
+  .tab{font:inherit;font-weight:600;padding:9px 13px;border-radius:10px;border:1px solid var(--line);background:#fff;color:var(--txt);cursor:pointer}
+  .tab[aria-selected=true]{background:var(--pri);color:#fff;border-color:var(--pri)}
+  .tab .bdg{display:inline-block;min-width:18px;padding:0 6px;margin-left:6px;border-radius:99px;background:var(--bad);color:#fff;font-size:12px;line-height:18px;text-align:center}
+  .tab[aria-selected=true] .bdg{background:#fff;color:var(--pri)}
+  .grid2{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,26rem),1fr))}
+  .grid2>.card{align-content:start}
+  .tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .tools input,.tools select{font:inherit;font-size:14px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--txt)}
+  .tools input[type=search]{flex:1;min-width:200px}
+  table.t{width:100%;border-collapse:collapse;font-size:14px}
+  table.t th{text-align:left;font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;font-weight:600;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+  table.t td{padding:8px;border-bottom:1px solid var(--line);vertical-align:middle}
+  table.t td.n,table.t th.n{text-align:right;font-variant-numeric:tabular-nums}
+  table.t tr.ck{cursor:pointer}table.t tr.ck:hover td{background:#f7f8fb}
+  .tw{overflow:auto}
+  .st{display:inline-block;font-size:12px;font-weight:700;padding:3px 9px;border-radius:99px;white-space:nowrap}
+  .st.ok{background:var(--ok-soft);color:var(--ok)} .st.warn{background:var(--warn-soft);color:var(--warn)} .st.bad{background:var(--bad-soft);color:var(--bad)} .st.info{background:var(--info-soft);color:var(--info)} .st.mut{background:#eef1f6;color:var(--muted)}
+  .sub{display:block;font-size:12.5px;color:var(--muted)}
+  .vazio{color:var(--muted);padding:10px 0}
+  .ic{background:none;border:0;cursor:pointer;font-size:16px;padding:3px}
+  dialog{border:0;border-radius:14px;padding:0;box-shadow:0 20px 50px rgba(0,0,0,.3);max-width:min(820px,96vw);width:100%}
+  .dlg{padding:18px 20px;display:grid;gap:12px}.dlg h3{margin:0}
+  .dlg .bts{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+  .fg{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr))}
+  .fg label{display:grid;gap:3px;font-size:12.5px;color:var(--muted);font-weight:600}
+  .fg label.full{grid-column:1/-1}
+  .fg input,.fg select,.fg textarea{font:inherit;font-size:14px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;color:var(--txt);background:#fff;min-width:0}
+  .fg textarea{min-height:70px;resize:vertical}
+  .chk{display:flex;flex-wrap:wrap;gap:6px 14px;font-weight:500;color:var(--txt)}
+  .chk label{display:inline-flex!important;gap:5px;align-items:center;font-weight:500;color:var(--txt)}
+  .chk input{width:auto}
+  .bars{display:grid;gap:6px}
+  .br{display:grid;grid-template-columns:minmax(90px,170px) 1fr 70px;gap:8px;align-items:center;font-size:13.5px}
+  .br .tr{height:12px;background:#eef1f6;border-radius:99px;overflow:hidden}.br .tr i{display:block;height:100%;border-radius:99px}
+  .br .v{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+  /* SMED */
+  .act{display:grid;grid-template-columns:1fr 80px 150px 30px;gap:6px;align-items:center;margin-bottom:6px}
+  .act input,.act select{font:inherit;font-size:14px;padding:7px 9px;border:1px solid var(--line);border-radius:8px}
+  /* Quadro SQDCP */
+  .sq{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr))}
+  .sqc{border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+  .sqc h3{margin:0 0 6px;display:flex;gap:10px;align-items:center;font-size:15px}
+  .sqc h3 .L{width:34px;height:34px;border-radius:8px;display:grid;place-items:center;color:#fff;font-size:20px;font-weight:800}
+  .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}
+  .cal .h{font-size:11px;color:var(--muted);text-align:center;font-weight:600}
+  .cal button{font:inherit;font-size:12px;font-weight:700;aspect-ratio:1;border-radius:6px;border:1px solid var(--line);background:#fff;color:var(--txt);cursor:pointer;padding:0}
+  .cal button.g{background:var(--ok);color:#fff;border-color:var(--ok)} .cal button.r{background:var(--bad);color:#fff;border-color:var(--bad)}
+  .cal button.x{background:#f1f3f7;color:#b7bcc8;cursor:default} .cal button.hj{outline:2px solid var(--txt);outline-offset:1px}
+  .cal button:disabled{cursor:default}
+  .hoje{display:grid;gap:8px}
+  .hl{display:grid;grid-template-columns:38px 150px auto 1fr;gap:8px;align-items:center}
+  .hl .L{width:34px;height:34px;border-radius:8px;display:grid;place-items:center;color:#fff;font-weight:800}
+  .hl input{font:inherit;font-size:14px;padding:7px 9px;border:1px solid var(--line);border-radius:8px;min-width:0}
+  .seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+  .seg button{font:inherit;font-size:13px;font-weight:700;padding:7px 10px;border:0;background:#fff;cursor:pointer}
+  .seg button[aria-pressed=true].g{background:var(--ok);color:#fff}.seg button[aria-pressed=true].r{background:var(--bad);color:#fff}
+  @media (max-width:640px){.hl{grid-template-columns:34px 1fr}.hl input{grid-column:1/-1}.act{grid-template-columns:1fr 70px}}
+  @media print{.noprint,.efa-side,.efa-top{display:none!important}body{background:#fff}}
+</style>
+</head>
+<body>
+
+<div class="band"><div class="in">
+  <div>
+    <h1 id="titulo">📏 Qualidade e Melhoria</h1>
+    <p id="subt">Calibração, gabaritos, ideias de melhoria, setups, instruções de trabalho e quadro diário</p>
+  </div>
+  <div class="sync" id="sync">A ligar…</div>
+</div></div>
+
+<main id="app" hidden>
+  <nav class="tabs noprint" role="tablist" id="tabs"></nav>
+  <div class="kpis" id="kpis"></div>
+  <section class="card" id="cardLista">
+    <div class="card-h"><h2 id="lTit"></h2><div class="tools noprint"><button class="btn sm dono" type="button" id="bNovo">➕ Novo</button><button class="btn sm sec" type="button" id="bImp" title="Imprimir a lista">🖨️</button></div></div>
+    <div class="tools noprint" id="filtros"><input type="search" id="q" placeholder="Pesquisar…"><select id="fEst"></select></div>
+    <div class="tw" id="lista"></div>
+  </section>
+  <div id="extra" style="display:grid;gap:16px"></div>
+</main>
+
+<dialog id="dlg"><form method="dialog" class="dlg" id="fDlg">
+  <h3 id="dTit"></h3>
+  <div class="fg" id="dCampos"></div>
+  <div id="dExtra"></div>
+  <div class="bts"><button class="btn sec" type="button" id="dDel" hidden style="margin-right:auto;color:var(--bad);border-color:var(--bad)">🗑️ Apagar</button>
+    <button class="btn sec" value="cancel" formnovalidate>Cancelar</button><button class="btn" id="dOk" value="ok">💾 Guardar</button></div>
+</form></dialog>
+
+<div class="login" id="login" hidden>
+  <form id="fLogin" autocomplete="on">
+    <img src="icon-192.png" alt="EFAFLU">
+    <h2>Parque de Máquinas EFAFLU</h2>
+    <p>Entra com a mesma conta da assiduidade.</p>
+    <label>Email<input id="lEmail" type="email" autocomplete="username" required></label>
+    <label>Palavra-passe<input id="lPass" type="password" autocomplete="current-password" required></label>
+    <div class="err" id="lErr" role="alert"></div>
+    <button class="btn" type="submit" id="lBtn">Entrar</button>
+    <button class="link" type="button" id="lForgot">Esqueci-me da palavra-passe</button>
+  </form>
+</div>
+
+<script>
+(function(){
+const FIREBASE_CONFIG={
+  apiKey:"AIzaSyAMzVccxOAb03gJ9LV7C1F03TWLKZtWaP8",
+  authDomain:"efaflu-assiduidade.firebaseapp.com",
+  projectId:"efaflu-assiduidade",
+  storageBucket:"efaflu-assiduidade.firebasestorage.app",
+  messagingSenderId:"282508571679",
+  appId:"1:282508571679:web:e72894bc6a45216400912a"
+};
+const DONO="ratonline1976@gmail.com", ARMAZEM=["armazem@efaflu.pt"];
+const $=id=>document.getElementById(id);
+const nf=new Intl.NumberFormat("pt-PT",{maximumFractionDigits:1});
+const eur=new Intl.NumberFormat("pt-PT",{style:"currency",currency:"EUR",maximumFractionDigits:0});
+const p0=x=>x==null||!isFinite(x)?"—":Math.round(x*100)+"%";
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const pad=n=>String(n).padStart(2,"0");
+const dLocal=d=>d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
+const HOJE=dLocal(new Date());
+const dPT=d=>d?String(d).split("-").reverse().join("/"):"";
+const maisMeses=(d,m)=>{const x=new Date(d+"T12:00");x.setMonth(x.getMonth()+Number(m));return dLocal(x);};
+const diasEntre=(a,b)=>Math.round((new Date(b+"T12:00")-new Date(a+"T12:00"))/864e5);
+const norm=s=>String(s??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+const nl2br=s=>esc(s).replace(/\n/g,"<br>");
+const D={colabs:[],maquinas:[],cfg:[]};
+let carregou=new Set(), isDono=false, db=null, meuEmail="";
+const doc=id=>D.cfg.find(x=>x.id===id)||{};
+const colsAtivos=()=>D.colabs.filter(c=>c.ativo!==false).sort((a,b)=>String(a.num).localeCompare(String(b.num),"pt",{numeric:true}));
+const nomeCol=id=>(D.colabs.find(c=>c.id===id)||{}).nome||"";
+const maqsAtivas=()=>D.maquinas.filter(m=>m.ativa!==false).sort((a,b)=>String(a.codigo||a.nome).localeCompare(String(b.codigo||b.nome),"pt",{numeric:true}));
+const nomeMaq=id=>{if(!id)return "";const m=D.maquinas.find(x=>x.id===id);return m?(m.codigo?m.codigo+" – ":"")+m.nome:"";};
+async function gravar(id,obj){ try{ await db.collection("assid_config").doc(id).set(obj,{merge:true}); return true; } catch(e){ alert("Não foi possível guardar ("+(e.code||e.message)+")."); return false; } }
+const APAGAR=()=>firebase.firestore.FieldValue.delete();
+const kpi=(k,v,s,cls)=>`<div class="kpi ${cls||""}"><span class="k">${k}</span><span class="v">${v}</span><span class="s">${s||""}</span></div>`;
+const st=(cls,t)=>`<span class="st ${cls}">${t}</span>`;
+
+/* ---------------- Impressão (todas as listas e fichas) ---------------- */
+let LOGO=""; try{ const im=document.querySelector(".login img, .efa-side img, img[src*='icon']"); if(im) LOGO=im.src; }catch(e){}
+function imprimir(titulo, sub, corpo, deitado, assinaturas){
+  const agora=new Date();
+  const html=`<!DOCTYPE html><html lang="pt-PT"><head><meta charset="UTF-8"><title>${esc(titulo)}</title><style>
+    @page{size:A4 ${deitado?"landscape":"portrait"};margin:11mm}
+    body{font:11px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;color:#1d2433;margin:0}
+    header{display:flex;gap:12px;align-items:center;border-bottom:3px solid #b82d36;padding-bottom:7px;margin-bottom:10px}header img{height:30px}
+    h1{font-size:16px;margin:0}h2{font-size:12.5px;margin:14px 0 5px}.sub{color:#6b7385}
+    table{width:100%;border-collapse:collapse}th,td{border-bottom:1px solid #dde1e8;padding:4px 5px;text-align:left;vertical-align:top}
+    th{font-size:9px;color:#6b7385;border-bottom:2px solid #bbb;text-transform:uppercase;letter-spacing:.04em}
+    td.n,th.n{text-align:right}tr{break-inside:avoid}
+    table.g td,table.g th{border:1px solid #999}
+    .st{display:inline-block;padding:1px 7px;border-radius:99px;font-size:9.5px;font-weight:700}
+    .ok{background:#e5f5ec;color:#1e9e5a}.warn{background:#fbf1e1;color:#c27712}.bad{background:#fbe7e7;color:#d64545}.info{background:#e2f3f5;color:#0f8a9c}.mut{background:#eef1f6;color:#6b7385}
+    .ks{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:8px}.k{border:1px solid #e2e6ee;border-radius:6px;padding:5px 8px}.k span{display:block;font-size:8.5px;color:#6b7385;text-transform:uppercase}.k b{font-size:14px}
+    .box{border:1px solid #ccc;border-radius:6px;padding:8px 10px;margin:6px 0}
+    .lin{border-bottom:1px solid #aaa;height:20px}
+    .ass{display:flex;gap:30px;margin-top:30px}.ass div{flex:1;border-top:1px solid #999;padding-top:3px;color:#6b7385;font-size:10px}
+    footer{margin-top:12px;color:#6b7385;font-size:9px}
+    *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  </style></head><body>
+  <header>${LOGO?`<img src="${LOGO}">`:""}<div><h1>${esc(titulo)}</h1><div class="sub">Parque de Máquinas EFAFLU${sub?" · "+esc(sub):""}</div></div></header>
+  ${corpo}
+  ${assinaturas===false?"":`<div class="ass">${(assinaturas||["Team Leader","Visto da chefia","Data"]).map(a=>`<div>${esc(a)}</div>`).join("")}</div>`}
+  <footer>Impresso a ${dPT(dLocal(agora))} às ${pad(agora.getHours())}:${pad(agora.getMinutes())}</footer>
+  <script>setTimeout(()=>print(),350)<\/script></body></html>`;
+  const w=window.open("","_blank"); if(!w){alert("O browser bloqueou a janela de impressão. Permite pop-ups para esta página.");return;}
+  w.document.open(); w.document.write(html); w.document.close();
+}
+
+/* ================================================================
+   MÓDULOS DE LISTA (calibração, gabaritos, ideias, instruções)
+   Cada módulo: onde guarda, campos do formulário, colunas e estado
+   ================================================================ */
+const TIPOS_INST=["Paquímetro","Micrómetro exterior","Micrómetro interior","Comparador","Calibre tampão","Calibre anel","Calibre de rosca","Altímetro / traçador","Goniómetro","Rugosímetro","Fita métrica","Torquímetro","Outro"];
+const AREAS=["Segurança","Qualidade","Produtividade","Custos","5S / Organização","Ergonomia","Ambiente"];
+const EPIS=["Óculos","Luvas","Calçado de segurança","Protetores auditivos","Viseira","Máscara","Avental","Capacete"];
+const MOD={
+  cal:{ ic:"📏", nome:"Calibração", tit:"Instrumentos de medição", doc:"cal", key:"it", novo:"➕ Novo instrumento",
+    sub:"Instrumentos de medição e datas de calibração (ISO 9001 – 7.1.5)",
+    campos:[["codigo","Código *","text",{req:1,ph:"ex.: PAQ-01"}],["nome","Designação *","text",{req:1,ph:"ex.: Paquímetro digital 0–150 mm"}],["tipo","Tipo","select",{op:TIPOS_INST}],
+      ["marca","Marca / modelo","text"],["serie","Nº de série","text"],["gama","Gama / resolução","text",{ph:"ex.: 0–150 mm / 0,01"}],
+      ["local","Local / zona","text"],["resp","Responsável","col"],["meses","Calibrar de quantos em quantos meses","select",{op:[["6","6 meses"],["12","12 meses"],["24","24 meses"],["36","36 meses"]],def:"12"}],
+      ["ultima","Última calibração","date"],["entidade","Quem calibra","select",{op:["Laboratório externo","Interna (padrão da empresa)"]}],["estado","Estado","select",{op:["Em uso","Em calibração","Fora de serviço"]}],
+      ["obs","Observações","textarea",{full:1}]],
+    prox:x=>x.ultima?maisMeses(x.ultima,+x.meses||12):"",
+    est(x){ if(x.estado==="Fora de serviço") return {c:"mut",t:"fora de serviço",o:5}; if(x.estado==="Em calibração") return {c:"info",t:"em calibração",o:3};
+      const p=this.prox(x); if(!p) return {c:"bad",t:"sem data de calibração",o:0}; const d=diasEntre(HOJE,p);
+      return d<0?{c:"bad",t:"vencido há "+(-d)+" d",o:1}:d<=30?{c:"warn",t:"vence em "+d+" d",o:2}:{c:"ok",t:"em dia",o:4}; },
+    filtros:[["","Todos"],["bad","Vencidos / sem data"],["warn","A vencer (30 dias)"],["ok","Em dia"]],
+    busca:x=>[x.codigo,x.nome,x.tipo,x.marca,x.serie,x.local],
+    cols:["Código","Instrumento","Local","Última","Próxima","Estado"],
+    linha(x,e){ return [`<b>${esc(x.codigo)}</b>`,`${esc(x.nome)}<span class="sub">${esc([x.tipo,x.marca,x.gama].filter(Boolean).join(" · "))}</span>`,esc(x.local||""),dPT(x.ultima)||"—",dPT(this.prox(x))||"—",st(e.c,e.t)]; },
+    acoes:x=>isDono?`<button class="btn sm ok" data-calib="${x.id}" title="Registar uma calibração">✓ Calibrado</button>`:"",
+    kpis(L){ const E=L.map(x=>this.est(x)), uso=L.filter(x=>x.estado!=="Fora de serviço"), em=uso.filter(x=>this.est(x).c==="ok").length;
+      return [kpi("Instrumentos",nf.format(L.length),nf.format(uso.length)+" em uso"),kpi("Em dia",p0(uso.length?em/uso.length:null),nf.format(em)+" de "+nf.format(uso.length),uso.length?(em/uso.length>=.95?"ok":em/uso.length>=.8?"warn":"bad"):""),
+        kpi("Vencidos",nf.format(E.filter(e=>e.c==="bad").length),"inclui sem data",E.some(e=>e.c==="bad")?"bad":"ok"),kpi("A vencer em 30 dias",nf.format(E.filter(e=>e.c==="warn").length),"marcar calibração",E.some(e=>e.c==="warn")?"warn":"")].join(""); },
+    badge(L){ return L.filter(x=>this.est(x).c==="bad").length; },
+    ficha(x){ const H=Object.values(x.hist||{}).filter(h=>h&&h.d).sort((a,b)=>b.d.localeCompare(a.d)), e=this.est(x);
+      return `<div class="box"><table><tr><td><b>Código</b><br>${esc(x.codigo)}</td><td><b>Designação</b><br>${esc(x.nome)}</td><td><b>Tipo</b><br>${esc(x.tipo||"")}</td><td><b>Marca / modelo</b><br>${esc(x.marca||"")}</td></tr>
+        <tr><td><b>Nº de série</b><br>${esc(x.serie||"")}</td><td><b>Gama / resolução</b><br>${esc(x.gama||"")}</td><td><b>Local</b><br>${esc(x.local||"")}</td><td><b>Responsável</b><br>${esc(nomeCol(x.resp))}</td></tr>
+        <tr><td><b>Periodicidade</b><br>${x.meses||12} meses</td><td><b>Última calibração</b><br>${dPT(x.ultima)||"—"}</td><td><b>Próxima</b><br>${dPT(this.prox(x))||"—"}</td><td><b>Estado</b><br><span class="st ${e.c}">${e.t}</span></td></tr></table></div>
+        <h2>Histórico de calibrações</h2><table class="g"><thead><tr><th>Data</th><th>Resultado</th><th>Entidade</th><th>Certificado</th><th>Observações</th></tr></thead><tbody>
+        ${H.map(h=>`<tr><td>${dPT(h.d)}</td><td>${esc(h.res||"")}</td><td>${esc(h.ent||"")}</td><td>${esc(h.cert||"")}</td><td>${esc(h.obs||"")}</td></tr>`).join("")}
+        ${[...Array(Math.max(4,8-H.length))].map(()=>"<tr><td>&nbsp;</td><td></td><td></td><td></td><td></td></tr>").join("")}</tbody></table>`; }
+  },
+  gab:{ ic:"🧰", nome:"Gabaritos", tit:"Gabaritos e dispositivos", doc:"gab", key:"g", novo:"➕ Novo gabarito / dispositivo",
+    sub:"Gabaritos de controlo, dispositivos de fixação e ferramentas especiais",
+    campos:[["codigo","Código *","text",{req:1,ph:"ex.: GAB-012"}],["nome","Designação *","text",{req:1,ph:"ex.: Gabarito de furação flange DN100"}],
+      ["tipo","Tipo","select",{op:["Gabarito de controlo","Dispositivo de fixação","Bucha / grampo especial","Calibre especial","Molde / matriz","Outro"]}],
+      ["peca","Peça / referência","text"],["maq","Máquina","maq"],["local","Onde está guardado","text",{ph:"ex.: Estante B, prateleira 3"}],
+      ["estado","Estado","select",{op:["Bom","A reparar","Fora de uso"]}],["meses","Verificar de quantos em quantos meses","select",{op:[["","Não precisa"],["6","6 meses"],["12","12 meses"],["24","24 meses"]]}],
+      ["ultima","Última verificação","date"],["obs","Observações","textarea",{full:1}]],
+    prox:x=>x.ultima&&x.meses?maisMeses(x.ultima,+x.meses):"",
+    est(x){ if(x.estado==="Fora de uso") return {c:"mut",t:"fora de uso",o:5}; if(x.estado==="A reparar") return {c:"bad",t:"a reparar",o:0};
+      if(!x.meses) return {c:"ok",t:"bom",o:4}; const p=this.prox(x); if(!p) return {c:"warn",t:"sem verificação",o:2}; const d=diasEntre(HOJE,p);
+      return d<0?{c:"bad",t:"verificação vencida",o:1}:d<=30?{c:"warn",t:"verificar em "+d+" d",o:2}:{c:"ok",t:"bom",o:4}; },
+    filtros:[["","Todos"],["bad","A reparar / vencidos"],["warn","A verificar"],["ok","Bons"]],
+    busca:x=>[x.codigo,x.nome,x.tipo,x.peca,x.local,nomeMaq(x.maq)],
+    cols:["Código","Gabarito / dispositivo","Peça","Máquina","Onde está","Estado"],
+    linha(x,e){ return [`<b>${esc(x.codigo)}</b>`,`${esc(x.nome)}<span class="sub">${esc(x.tipo||"")}</span>`,esc(x.peca||""),esc(nomeMaq(x.maq)),esc(x.local||""),st(e.c,e.t)]; },
+    acoes:x=>isDono&&x.meses?`<button class="btn sm ok" data-verif="${x.id}">✓ Verificado</button>`:"",
+    kpis(L){ const E=L.map(x=>this.est(x));
+      return [kpi("Gabaritos e dispositivos",nf.format(L.length),"registados"),kpi("Em bom estado",nf.format(E.filter(e=>e.c==="ok").length),"",""),
+        kpi("A reparar",nf.format(L.filter(x=>x.estado==="A reparar").length),"",L.some(x=>x.estado==="A reparar")?"bad":"ok"),kpi("Verificação vencida",nf.format(E.filter(e=>e.t==="verificação vencida").length),"",E.some(e=>e.t==="verificação vencida")?"bad":"ok")].join(""); },
+    badge(L){ return L.filter(x=>this.est(x).c==="bad").length; },
+    ficha(x){ const e=this.est(x); return `<div class="box"><table><tr><td><b>Código</b><br>${esc(x.codigo)}</td><td><b>Designação</b><br>${esc(x.nome)}</td><td><b>Tipo</b><br>${esc(x.tipo||"")}</td></tr>
+      <tr><td><b>Peça / referência</b><br>${esc(x.peca||"")}</td><td><b>Máquina</b><br>${esc(nomeMaq(x.maq))}</td><td><b>Onde está</b><br>${esc(x.local||"")}</td></tr>
+      <tr><td><b>Estado</b><br><span class="st ${e.c}">${e.t}</span></td><td><b>Última verificação</b><br>${dPT(x.ultima)||"—"}</td><td><b>Próxima</b><br>${dPT(this.prox(x))||"—"}</td></tr></table></div>
+      ${x.obs?`<h2>Observações</h2><div class="box">${nl2br(x.obs)}</div>`:""}`; }
+  },
+  kai:{ ic:"💡", nome:"Ideias", tit:"Ideias de melhoria (Kaizen)", doc:"kai", key:"i", novo:"➕ Nova ideia",
+    sub:"Sugestões de melhoria da equipa: do problema à solução e ao ganho",
+    campos:[["d","Data","date",{def:()=>HOJE}],["autor","Quem teve a ideia","col"],["titulo","Título *","text",{req:1,ph:"ex.: Suporte para as chaves junto ao torno"}],
+      ["area","Área","select",{op:AREAS}],["prob","Situação atual / problema","textarea",{full:1}],["prop","Proposta de melhoria","textarea",{full:1}],
+      ["estado","Estado","select",{op:["Nova","Em análise","Aprovada","Em curso","Feita","Recusada"]}],["resp","Responsável","col"],["prazo","Prazo","date"],
+      ["ganho","Ganho por ano (€, se souberes)","number"],["ganhoTxt","Outros ganhos","text",{ph:"ex.: menos 10 min por setup, menos risco de corte"}],["obs","Notas","textarea",{full:1}]],
+    corE:{"Nova":"info","Em análise":"warn","Aprovada":"warn","Em curso":"warn","Feita":"ok","Recusada":"mut"},
+    est(x){ const e=x.estado||"Nova"; if(["Aprovada","Em curso"].includes(e)&&x.prazo&&x.prazo<HOJE) return {c:"bad",t:e+" · atrasada",o:0}; return {c:this.corE[e]||"mut",t:e,o:["Nova","Em análise","Aprovada","Em curso","Feita","Recusada"].indexOf(e)+1}; },
+    filtros:[["","Todas"],["abertas","Por fazer"],["Feita","Feitas"],["Recusada","Recusadas"]],
+    filtroFn:(x,f)=>f==="abertas"?!["Feita","Recusada"].includes(x.estado||"Nova"):(x.estado||"Nova")===f,
+    busca:x=>[x.titulo,x.prob,x.prop,x.area,nomeCol(x.autor)],
+    cols:["Data","Ideia","Quem","Área","Ganho","Estado"],
+    linha(x,e){ return [dPT(x.d),`<b>${esc(x.titulo)}</b><span class="sub">${esc((x.prop||"").slice(0,110))}</span>`,esc(nomeCol(x.autor)),esc(x.area||""),x.ganho?eur.format(+x.ganho):esc(x.ganhoTxt||""),st(e.c,e.t)]; },
+    kpis(L){ const ano=HOJE.slice(0,4), LA=L.filter(x=>(x.d||"").startsWith(ano)), feitas=LA.filter(x=>x.estado==="Feita"), dec=LA.filter(x=>["Feita","Recusada"].includes(x.estado));
+      return [kpi("Ideias em "+ano,nf.format(LA.length),nf.format(new Set(LA.map(x=>x.autor).filter(Boolean)).size)+" pessoas participaram","info"),kpi("Feitas",nf.format(feitas.length),"este ano","ok"),
+        kpi("Taxa de implementação",p0(dec.length?feitas.length/dec.length:null),"das ideias decididas",""),kpi("Ganho por ano",eur.format(feitas.reduce((s,x)=>s+(+x.ganho||0),0)),"das ideias feitas","ok")].join(""); },
+    badge(L){ return L.filter(x=>this.est(x).c==="bad").length; },
+    ficha(x){ const e=this.est(x); return `<div class="box"><table><tr><td><b>Data</b><br>${dPT(x.d)}</td><td><b>Quem teve a ideia</b><br>${esc(nomeCol(x.autor))}</td><td><b>Área</b><br>${esc(x.area||"")}</td><td><b>Estado</b><br><span class="st ${e.c}">${e.t}</span></td></tr></table></div>
+      <h2>Situação atual / problema</h2><div class="box" style="min-height:60px">${nl2br(x.prob||"")}</div><h2>Proposta de melhoria</h2><div class="box" style="min-height:60px">${nl2br(x.prop||"")}</div>
+      <table><tr><td><b>Responsável</b><br>${esc(nomeCol(x.resp))}</td><td><b>Prazo</b><br>${dPT(x.prazo)||"—"}</td><td><b>Ganho por ano</b><br>${x.ganho?eur.format(+x.ganho):"—"}</td><td><b>Outros ganhos</b><br>${esc(x.ganhoTxt||"")}</td></tr></table>
+      ${x.obs?`<h2>Notas</h2><div class="box">${nl2br(x.obs)}</div>`:""}`; },
+    folhaBranco(){ return `<p>Qualquer pessoa pode propor uma melhoria. Preenche e entrega ao Team Leader.</p>
+      <table><tr><td style="width:50%"><b>Nome</b><div class="lin"></div></td><td><b>Data</b><div class="lin"></div></td></tr></table>
+      <h2>Área</h2><div>${AREAS.map(a=>`☐ ${a} &nbsp; `).join("")}</div>
+      <h2>O que está mal / o problema</h2>${'<div class="lin"></div>'.repeat(5)}
+      <h2>A minha ideia para melhorar</h2>${'<div class="lin"></div>'.repeat(6)}
+      <h2>O que se ganha (tempo, segurança, qualidade, dinheiro…)</h2>${'<div class="lin"></div>'.repeat(3)}`; }
+  },
+  opl:{ ic:"📘", nome:"Instruções", tit:"Instruções de trabalho e OPL", doc:"opl", key:"o", novo:"➕ Nova instrução",
+    sub:"Instruções de trabalho e Lições de Um Ponto (OPL), para afixar e formar a equipa",
+    campos:[["codigo","Código *","text",{req:1,ph:"ex.: IT-001 ou OPL-001"}],["titulo","Título *","text",{req:1,ph:"ex.: Trocar pastilha no torno CNC"}],
+      ["tipo","Tipo","select",{op:["Lição de Um Ponto (OPL)","Instrução de trabalho","Segurança","Qualidade","Manutenção"]}],["maq","Máquina","maq"],
+      ["versao","Versão","text",{def:"1"}],["data","Data","date",{def:()=>HOJE}],
+      ["passos","Passos (um por linha)","textarea",{full:1,ph:"1. Parar a máquina e abrir a porta\n2. …"}],["chave","⚠️ Pontos-chave / cuidados","textarea",{full:1}],
+      ["epi","EPI obrigatório","checks",{op:EPIS,full:1}],["foto","Fotografia (opcional)","foto",{full:1}],["form","Quem já foi formado","colchecks",{full:1}]],
+    est(x){ const f=Object.keys(x.form||{}).filter(k=>x.form[k]).length, n=colsAtivos().length; return f>=n&&n?{c:"ok",t:"todos formados",o:3}:f?{c:"warn",t:f+" de "+n+" formados",o:2}:{c:"bad",t:"ninguém formado",o:1}; },
+    filtros:[["","Todas"],["bad","Ninguém formado"],["warn","Formação em curso"],["ok","Todos formados"]],
+    busca:x=>[x.codigo,x.titulo,x.tipo,nomeMaq(x.maq),x.passos],
+    cols:["Código","Instrução","Máquina","Versão","Formação"],
+    linha(x,e){ return [`<b>${esc(x.codigo)}</b>`,`${esc(x.titulo)}<span class="sub">${esc(x.tipo||"")}</span>`,esc(nomeMaq(x.maq)),esc(x.versao||"1")+(x.data?"<span class='sub'>"+dPT(x.data)+"</span>":""),st(e.c,e.t)]; },
+    kpis(L){ const n=colsAtivos().length, tot=L.length*n, f=L.reduce((s,x)=>s+Object.keys(x.form||{}).filter(k=>x.form[k]&&colsAtivos().some(c=>c.id===k)).length,0);
+      return [kpi("Instruções",nf.format(L.length),nf.format(L.filter(x=>(x.tipo||"").startsWith("Lição")).length)+" OPL"),kpi("Equipa formada",p0(tot?f/tot:null),"pessoas × instruções",tot?(f/tot>=.8?"ok":f/tot>=.5?"warn":"bad"):""),
+        kpi("Sem ninguém formado",nf.format(L.filter(x=>!Object.values(x.form||{}).some(Boolean)).length),"",L.some(x=>!Object.values(x.form||{}).some(Boolean))?"warn":"ok"),kpi("Máquinas com instruções",nf.format(new Set(L.map(x=>x.maq).filter(Boolean)).size),"de "+nf.format(maqsAtivas().length))].join(""); },
+    badge(){ return 0; },
+    ficha(x){ const img=doc("opl_img_"+x.id).img, passos=String(x.passos||"").split("\n").map(s=>s.trim()).filter(Boolean);
+      return `<table style="margin-bottom:6px"><tr><td><b>Código</b><br>${esc(x.codigo)}</td><td><b>Tipo</b><br>${esc(x.tipo||"")}</td><td><b>Máquina</b><br>${esc(nomeMaq(x.maq))}</td><td><b>Versão</b><br>${esc(x.versao||"1")} · ${dPT(x.data)}</td></tr></table>
+      <div style="display:grid;grid-template-columns:${img?"1.1fr 1fr":"1fr"};gap:12px;align-items:start">
+        <div><h2>Passos</h2><ol style="font-size:13px;line-height:1.6;padding-left:20px;margin:0">${passos.map(p=>`<li>${esc(p.replace(/^\d+[\.\)]\s*/,""))}</li>`).join("")}</ol>
+        ${x.chave?`<h2>⚠️ Pontos-chave / cuidados</h2><div class="box" style="border-color:#d64545;font-size:12.5px">${nl2br(x.chave)}</div>`:""}
+        ${(x.epi||[]).length?`<h2>EPI obrigatório</h2><div style="font-size:13px">${x.epi.map(e=>"✔ "+esc(e)).join(" &nbsp; ")}</div>`:""}</div>
+        ${img?`<div><img src="${img}" style="width:100%;border-radius:6px;border:1px solid #ccc"></div>`:""}</div>
+      <h2>Formação – li, compreendi e sei fazer</h2><table class="g"><thead><tr><th>Nº</th><th>Nome</th><th>Data</th><th>Assinatura</th></tr></thead><tbody>
+      ${colsAtivos().map(c=>`<tr><td>${esc(c.num)}</td><td>${esc(c.nome)}</td><td>${x.form&&x.form[c.id]?dPT(x.form[c.id]):""}</td><td style="width:35%"></td></tr>`).join("")}</tbody></table>`; },
+    fichaDeitada:false
+  }
+};
+
+/* ================= Formulário genérico ================= */
+let ED={mod:null,id:null,img:null};
+function abrir(modK,id){
+  if(!isDono) return; const M=MOD[modK], x=id?lista(modK).find(y=>y.id===id):null; ED={mod:modK,id:x?x.id:null,img:undefined};
+  $("dTit").textContent=M.ic+" "+(x?M.tit+" – editar":M.novo.replace("➕ ",""));
+  $("dDel").hidden=!x;
+  $("dCampos").innerHTML=M.campos.map(([k,l,t,o])=>{o=o||{}; const v=x?x[k]:(typeof o.def==="function"?o.def():o.def||""), full=o.full?' class="full"':"";
+    if(t==="textarea") return `<label${full}>${l}<textarea data-k="${k}" placeholder="${esc(o.ph||"")}">${esc(v||"")}</textarea></label>`;
+    if(t==="select") return `<label${full}>${l}<select data-k="${k}">${o.op.map(op=>{const [val,txt]=Array.isArray(op)?op:[op,op];return `<option value="${esc(val)}"${String(v||"")===String(val)?" selected":""}>${esc(txt)}</option>`;}).join("")}</select></label>`;
+    if(t==="col") return `<label${full}>${l}<select data-k="${k}"><option value="">—</option>${colsAtivos().map(c=>`<option value="${c.id}"${v===c.id?" selected":""}>${esc(c.num)} – ${esc(c.nome)}</option>`).join("")}</select></label>`;
+    if(t==="maq") return `<label${full}>${l}<select data-k="${k}"><option value="">—</option>${maqsAtivas().map(m=>`<option value="${m.id}"${v===m.id?" selected":""}>${esc(nomeMaq(m.id))}</option>`).join("")}</select></label>`;
+    if(t==="checks") return `<label${full}>${l}<span class="chk" data-k="${k}" data-t="checks">${o.op.map(op=>`<label><input type="checkbox" value="${esc(op)}"${(v||[]).includes(op)?" checked":""}>${esc(op)}</label>`).join("")}</span></label>`;
+    if(t==="colchecks") return `<label${full}>${l}<span class="chk" data-k="${k}" data-t="colchecks">${colsAtivos().map(c=>`<label><input type="checkbox" value="${c.id}"${v&&v[c.id]?" checked":""}>${esc(c.nome.split(" ")[0])}</label>`).join("")}</span></label>`;
+    if(t==="foto") return `<label${full}>${l}<input type="file" accept="image/*" data-foto="1"><span class="sub" id="fotoInfo">${x&&doc("opl_img_"+x.id).img?"Já tem fotografia. Escolhe outra para a trocar.":"A fotografia é reduzida automaticamente."}</span></label>`;
+    return `<label${full}>${l}<input type="${t}" data-k="${k}" value="${esc(v||"")}" placeholder="${esc(o.ph||"")}"${o.req?" required":""}${t==="number"?' step="any" min="0"':""}></label>`;
+  }).join("");
+  const fi=$("dCampos").querySelector("[data-foto]"); if(fi) fi.onchange=()=>reduzirFoto(fi.files[0]).then(u=>{ED.img=u;$("fotoInfo").textContent=u?"✓ Fotografia pronta ("+Math.round(u.length*.75/1024)+" KB).":"Não foi possível ler a fotografia.";});
+  $("dExtra").innerHTML=x&&M.ficha?`<button class="btn sm sec" type="button" id="dFicha">🖨️ Imprimir ficha</button>`:"";
+  if($("dFicha")) $("dFicha").onclick=()=>imprimirFicha(modK,x.id);
+  $("dlg").showModal();
+}
+function reduzirFoto(f){ return new Promise(res=>{ if(!f) return res(null); const r=new FileReader(); r.onload=()=>{ const im=new Image(); im.onload=()=>{
+  const k=Math.min(1,760/Math.max(im.width,im.height)), c=document.createElement("canvas"); c.width=Math.round(im.width*k); c.height=Math.round(im.height*k);
+  c.getContext("2d").drawImage(im,0,0,c.width,c.height); res(c.toDataURL("image/jpeg",.6)); }; im.onerror=()=>res(null); im.src=r.result; }; r.readAsDataURL(f); }); }
+$("dOk").addEventListener("click",async e=>{
+  e.preventDefault(); const M=MOD[ED.mod]; if(!$("fDlg").reportValidity()) return;
+  const o={};
+  $("dCampos").querySelectorAll("[data-k]").forEach(el=>{ const k=el.dataset.k;
+    if(el.dataset.t==="checks") o[k]=[...el.querySelectorAll("input:checked")].map(i=>i.value);
+    else if(el.dataset.t==="colchecks"){ const old=(ED.id&&(lista(ED.mod).find(y=>y.id===ED.id)||{}).form)||{}; o[k]={}; el.querySelectorAll("input").forEach(i=>{ o[k][i.value]=i.checked?(old[i.value]||HOJE):APAGAR(); }); }
+    else o[k]=el.value.trim?el.value.trim():el.value; });
+  o.atualizado=new Date().toISOString(); o.por=meuEmail;
+  const id=ED.id||uid();
+  if(!await gravar(M.doc,{[M.key]:{[id]:o}})) return;
+  if(ED.img) await gravar("opl_img_"+id,{img:ED.img});
+  $("dlg").close();
+});
+$("dDel").onclick=async()=>{ const M=MOD[ED.mod]; if(!ED.id||!confirm("Apagar este registo?")) return;
+  if(await gravar(M.doc,{[M.key]:{[ED.id]:APAGAR()}})){ if(ED.mod==="opl") gravar("opl_img_"+ED.id,{img:APAGAR()}); $("dlg").close(); } };
+
+const lista=k=>{const M=MOD[k];return Object.entries(doc(M.doc)[M.key]||{}).map(([id,x])=>({id,...x})).filter(x=>x&&Object.keys(x).length>1);};
+function filtrada(k){
+  const M=MOD[k], q=norm($("q").value).split(/\s+/).filter(Boolean), f=$("fEst").value;
+  return lista(k).map(x=>({x,e:M.est(x)})).filter(({x,e})=>(!f||(M.filtroFn?M.filtroFn(x,f):e.c===f))&&(!q.length||q.every(w=>norm(M.busca(x).join(" ")).includes(w))))
+    .sort((a,b)=>a.e.o-b.e.o||String(a.x.codigo||a.x.d||"").localeCompare(String(b.x.codigo||b.x.d||""),"pt",{numeric:true}));
+}
+function renderLista(k){
+  const M=MOD[k], L=lista(k);
+  $("kpis").innerHTML=M.kpis(L);
+  $("lTit").textContent=M.ic+" "+M.tit; $("bNovo").textContent=M.novo;
+  const fe=$("fEst"); if(fe.dataset.k!==k){ fe.dataset.k=k; fe.innerHTML=M.filtros.map(([v,t])=>`<option value="${v}">${t}</option>`).join(""); $("q").value=""; }
+  const R=filtrada(k);
+  $("lista").innerHTML=!L.length?`<p class="vazio">Ainda não há registos.${isDono?" Carrega em <b>"+M.novo+"</b>.":""}</p>`:!R.length?'<p class="vazio">Nada encontrado com estes filtros.</p>'
+    :`<table class="t"><thead><tr>${M.cols.map(c=>`<th>${c}</th>`).join("")}<th></th></tr></thead><tbody>${R.map(({x,e})=>`<tr class="ck" data-id="${x.id}">${M.linha(x,e).map(c=>`<td>${c}</td>`).join("")}
+      <td class="n noprint" style="white-space:nowrap">${M.acoes?M.acoes(x):""}<button class="ic" data-ficha="${x.id}" title="Imprimir ficha">🖨️</button></td></tr>`).join("")}</tbody></table>`;
+  // extras por módulo (folha em branco nas ideias)
+  $("extra").innerHTML=M.folhaBranco?`<section class="card noprint"><div class="card-h"><h2>📝 Folha para a equipa preencher</h2><button class="btn sm sec" type="button" id="bBranco">🖨️ Imprimir folhas em branco</button></div><p class="muted small" style="margin:0">Deixa umas folhas junto ao quadro: quem tiver uma ideia preenche à mão e entrega-te. Depois registas aqui.</p></section>`:"";
+  if($("bBranco")) $("bBranco").onclick=()=>imprimir("💡 Ideia de melhoria","Folha para preencher",M.folhaBranco(),false,["Recebido por (Team Leader)","Data"]);
+}
+function imprimirFicha(k,id){ const M=MOD[k], x=lista(k).find(y=>y.id===id); if(!x) return;
+  imprimir(M.ic+" "+(x.codigo?x.codigo+" – ":"")+(x.nome||x.titulo||M.tit), M.tit, M.ficha(x), !!M.fichaDeitada, k==="opl"?["Elaborado por","Aprovado por","Data"]:undefined); }
+function imprimirLista(k){
+  const M=MOD[k], R=filtrada(k), fTxt=$("fEst").selectedOptions[0]?$("fEst").selectedOptions[0].text:"";
+  const tmp=document.createElement("div"); tmp.innerHTML=M.kpis(lista(k));
+  const ks=[...tmp.querySelectorAll(".kpi")].map(d=>`<div class="k"><span>${d.querySelector(".k").textContent}</span><b>${d.querySelector(".v").textContent}</b> <small>${esc(d.querySelector(".s").textContent)}</small></div>`).join("");
+  imprimir(M.ic+" "+M.tit, fTxt&&$("fEst").value?"Filtro: "+fTxt:"Lista completa",
+    `<div class="ks">${ks}</div><table><thead><tr>${M.cols.map(c=>`<th>${c}</th>`).join("")}</tr></thead><tbody>${R.map(({x,e})=>`<tr>${M.linha(x,e).map(c=>`<td>${c}</td>`).join("")}</tr>`).join("")}</tbody></table>`, true);
+}
+$("lista").addEventListener("click",async e=>{
+  const b=e.target.closest("button");
+  if(b&&b.dataset.ficha){ imprimirFicha(TAB,b.dataset.ficha); return; }
+  if(b&&b.dataset.calib){ calibrar(b.dataset.calib); return; }
+  if(b&&b.dataset.verif){ if(confirm("Registar que o gabarito foi verificado hoje e está bom?")) gravar("gab",{g:{[b.dataset.verif]:{ultima:HOJE,estado:"Bom"}}}); return; }
+  const tr=e.target.closest("tr[data-id]"); if(tr&&!b) abrir(TAB,tr.dataset.id);
+});
+function calibrar(id){
+  const x=lista("cal").find(y=>y.id===id); if(!x) return;
+  ED={mod:"__cal",id}; $("dTit").textContent="📏 Registar calibração – "+x.codigo; $("dDel").hidden=true; $("dExtra").innerHTML="";
+  $("dCampos").innerHTML=`<label>Data<input type="date" data-k="d" value="${HOJE}" required></label>
+    <label>Resultado<select data-k="res"><option>Conforme</option><option>Conforme após ajuste</option><option>Não conforme</option></select></label>
+    <label>Entidade<input data-k="ent" value="${esc(x.entidade||"")}"></label><label>Nº do certificado<input data-k="cert"></label><label class="full">Observações<input data-k="obs"></label>`;
+  $("dlg").showModal();
+}
+// o botão Guardar serve também para a calibração
+$("dOk").addEventListener("click",async e=>{
+  if(ED.mod!=="__cal") return; e.stopImmediatePropagation(); e.preventDefault();
+  const h={}; $("dCampos").querySelectorAll("[data-k]").forEach(el=>h[el.dataset.k]=el.value.trim());
+  const nc=h.res==="Não conforme";
+  if(await gravar("cal",{it:{[ED.id]:{ultima:h.d||HOJE,estado:nc?"Fora de serviço":"Em uso",hist:{[uid()]:h}}}})) $("dlg").close();
+},true);
+
+/* ================= SETUPS (SMED) ================= */
+const smeds=()=>Object.entries(doc("smed").s||{}).map(([id,x])=>({id,...x})).filter(x=>x&&x.maq!==undefined);
+const minAntes=x=>(x.act||[]).reduce((s,a)=>s+(+a.min||0),0);
+const minDepois=x=>x.real?+x.real:(x.act||[]).filter(a=>a.tipo==="int").reduce((s,a)=>s+(+a.min||0),0);
+const horasAno=x=>(minAntes(x)-minDepois(x))*(+x.porSem||0)*46/60;
+function renderSMED(){
+  const S=smeds().sort((a,b)=>(b.d||"").localeCompare(a.d||""));
+  const ha=S.reduce((s,x)=>s+horasAno(x),0), mA=S.length?S.reduce((s,x)=>s+minAntes(x),0)/S.length:null, mD=S.length?S.reduce((s,x)=>s+minDepois(x),0)/S.length:null;
+  $("kpis").innerHTML=[kpi("Estudos de setup",nf.format(S.length),nf.format(new Set(S.map(x=>x.maq)).size)+" máquinas"),kpi("Setup médio antes",mA==null?"—":nf.format(mA)+" min","",""),
+    kpi("Setup médio depois",mD==null?"—":nf.format(mD)+" min",mA?"menos "+p0(1-mD/mA):"","ok"),kpi("Horas ganhas por ano",nf.format(Math.round(ha)),"máquina a produzir em vez de parada","ok")].join("");
+  $("lTit").textContent="⏱️ Setups (SMED)"; $("bNovo").textContent="➕ Novo estudo de setup";
+  $("lista").innerHTML=S.length?`<table class="t"><thead><tr><th>Data</th><th>Máquina</th><th>Mudança</th><th class="n">Antes</th><th class="n">Depois</th><th class="n">Ganho</th><th class="n">Horas/ano</th><th></th></tr></thead><tbody>${S.map(x=>{const a=minAntes(x),d=minDepois(x);
+    return `<tr class="ck" data-smed="${x.id}"><td>${dPT(x.d)}</td><td>${esc(nomeMaq(x.maq))}</td><td>${esc(x.desc||"")}</td><td class="n">${nf.format(a)} min</td><td class="n">${nf.format(d)} min</td><td class="n">${st(a&&(a-d)/a>=.3?"ok":"warn",p0(a?(a-d)/a:null))}</td><td class="n">${nf.format(Math.round(horasAno(x)))} h</td><td class="n"><button class="ic" data-pr="${x.id}" title="Imprimir estudo">🖨️</button></td></tr>`;}).join("")}</tbody></table>`
+    :`<p class="vazio">Ainda não há estudos.${isDono?" Carrega em <b>➕ Novo estudo de setup</b>.":""}</p>`;
+  $("extra").innerHTML=`<section class="card"><div class="card-h"><h2>Como fazer um estudo SMED</h2><button class="btn sm sec" type="button" id="bSmedBranco">🖨️ Folha de cronometragem em branco</button></div>
+    <ol class="muted" style="margin:0;padding-left:20px;line-height:1.7;font-size:14px"><li>Filma ou cronometra uma mudança de série completa e anota cada tarefa e quanto tempo levou.</li>
+    <li>Classifica cada tarefa: <b>Interna</b> (só se faz com a máquina parada), <b>Externa</b> (pode ser feita com a máquina a trabalhar: preparar ferramentas, buscar o programa, a próxima matéria-prima) ou <b>Eliminar</b> (não é preciso).</li>
+    <li>Passa as externas para antes ou depois da paragem e elimina o desnecessário. O setup passa a durar só o tempo das internas.</li></ol></section>`;
+  $("bSmedBranco").onclick=()=>imprimir("⏱️ Estudo de setup (SMED)","Folha de cronometragem",`<table><tr><td><b>Máquina</b><div class="lin"></div></td><td><b>Mudança (de → para)</b><div class="lin"></div></td><td><b>Data</b><div class="lin"></div></td><td><b>Observador</b><div class="lin"></div></td></tr></table>
+    <table class="g" style="margin-top:10px"><thead><tr><th style="width:28px">Nº</th><th>Tarefa</th><th style="width:70px">Início</th><th style="width:70px">Fim</th><th style="width:60px">Minutos</th><th style="width:60px">Interna</th><th style="width:60px">Externa</th><th style="width:60px">Eliminar</th><th>Ideia para melhorar</th></tr></thead>
+    <tbody>${[...Array(22)].map((_,i)=>`<tr><td>${i+1}</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>`).join("")}</tbody></table>`,true,["Observador","Team Leader","Data"]);
+}
+function smedForm(id){
+  if(!isDono) return; const x=id?smeds().find(y=>y.id===id):{d:HOJE,act:[{desc:"",min:"",tipo:"int"}],porSem:5};
+  ED={mod:"__smed",id:id||null}; $("dTit").textContent="⏱️ Estudo de setup (SMED)"; $("dDel").hidden=!id;
+  $("dCampos").innerHTML=`<label>Máquina<select data-k="maq" required><option value="">—</option>${maqsAtivas().map(m=>`<option value="${m.id}"${x.maq===m.id?" selected":""}>${esc(nomeMaq(m.id))}</option>`).join("")}</select></label>
+    <label>Data<input type="date" data-k="d" value="${esc(x.d||HOJE)}"></label><label class="full">Mudança (de → para)<input data-k="desc" value="${esc(x.desc||"")}" placeholder="ex.: Flange DN80 → flange DN100"></label>
+    <label>Mudanças por semana<input type="number" min="0" step="any" data-k="porSem" value="${esc(x.porSem||"")}"></label>
+    <label>Tempo real depois (min, se já mediste)<input type="number" min="0" step="any" data-k="real" value="${esc(x.real||"")}"></label>
+    <label class="full">Melhorias feitas / a fazer<textarea data-k="obs">${esc(x.obs||"")}</textarea></label>`;
+  $("dExtra").innerHTML=`<b>Tarefas do setup</b> <span class="muted small">(tempo em minutos)</span><div id="acts" style="margin-top:6px"></div><button class="btn sm sec" type="button" id="addAct">➕ Tarefa</button> <b id="smTot" style="margin-left:10px"></b>${id?' <button class="btn sm sec" type="button" id="smPr">🖨️ Imprimir</button>':""}`;
+  const linhaA=a=>`<div class="act"><input placeholder="Tarefa" value="${esc(a.desc||"")}" data-a="desc"><input type="number" min="0" step="any" placeholder="min" value="${esc(a.min||"")}" data-a="min"><select data-a="tipo"><option value="int"${a.tipo==="int"?" selected":""}>Interna (parada)</option><option value="ext"${a.tipo==="ext"?" selected":""}>Externa</option><option value="elim"${a.tipo==="elim"?" selected":""}>Eliminar</option></select><button type="button" class="ic" data-rm="1">✕</button></div>`;
+  $("acts").innerHTML=(x.act||[]).map(linhaA).join("");
+  const tot=()=>{ const A=lerActs(), a=A.reduce((s,y)=>s+(+y.min||0),0), d=A.filter(y=>y.tipo==="int").reduce((s,y)=>s+(+y.min||0),0); $("smTot").textContent=`Antes ${nf.format(a)} min → depois ${nf.format(d)} min (${p0(a?(a-d)/a:null)} menos)`; };
+  $("addAct").onclick=()=>{ $("acts").insertAdjacentHTML("beforeend",linhaA({tipo:"int"})); tot(); };
+  $("acts").oninput=tot; $("acts").onchange=tot; $("acts").onclick=e=>{ if(e.target.dataset.rm){ e.target.closest(".act").remove(); tot(); } };
+  if($("smPr")) $("smPr").onclick=()=>imprimirSMED(id);
+  tot(); $("dlg").showModal();
+}
+const lerActs=()=>[...document.querySelectorAll("#acts .act")].map(r=>({desc:r.querySelector('[data-a=desc]').value.trim(),min:r.querySelector('[data-a=min]').value,tipo:r.querySelector('[data-a=tipo]').value})).filter(a=>a.desc||a.min);
+$("dOk").addEventListener("click",async e=>{
+  if(ED.mod!=="__smed") return; e.stopImmediatePropagation(); e.preventDefault(); if(!$("fDlg").reportValidity()) return;
+  const o={}; $("dCampos").querySelectorAll("[data-k]").forEach(el=>o[el.dataset.k]=el.value.trim()); o.act=lerActs(); o.atualizado=new Date().toISOString();
+  if(await gravar("smed",{s:{[ED.id||uid()]:o}})) $("dlg").close();
+},true);
+$("dDel").addEventListener("click",async e=>{ if(ED.mod!=="__smed") return; e.stopImmediatePropagation(); if(ED.id&&confirm("Apagar este estudo?")&&await gravar("smed",{s:{[ED.id]:APAGAR()}})) $("dlg").close(); },true);
+function imprimirSMED(id){ const x=smeds().find(y=>y.id===id); if(!x) return; const a=minAntes(x), d=minDepois(x), T={int:"Interna",ext:"Externa",elim:"Eliminar"};
+  imprimir("⏱️ Setup – "+nomeMaq(x.maq),(x.desc||"")+" · "+dPT(x.d),`<div class="ks"><div class="k"><span>Antes</span><b>${nf.format(a)} min</b></div><div class="k"><span>Depois</span><b>${nf.format(d)} min</b></div><div class="k"><span>Redução</span><b>${p0(a?(a-d)/a:null)}</b></div><div class="k"><span>Horas ganhas / ano</span><b>${nf.format(Math.round(horasAno(x)))} h</b></div></div>
+    <table class="g"><thead><tr><th>Nº</th><th>Tarefa</th><th class="n">Min</th><th>Classificação</th></tr></thead><tbody>${(x.act||[]).map((y,i)=>`<tr><td>${i+1}</td><td>${esc(y.desc)}</td><td class="n">${nf.format(+y.min||0)}</td><td><span class="st ${y.tipo==="int"?"bad":y.tipo==="ext"?"ok":"mut"}">${T[y.tipo]||""}</span></td></tr>`).join("")}</tbody></table>
+    ${x.obs?`<h2>Melhorias</h2><div class="box">${nl2br(x.obs)}</div>`:""}`,false); }
+
+/* ================= QUADRO DIÁRIO (SQDCP) ================= */
+const LET=[["S","Segurança","#d64545","Houve acidente, quase-acidente ou condição insegura?"],["Q","Qualidade","#1e6fd6","Houve peças NOK, retrabalho ou reclamações?"],["D","Entregas","#e0a33a","A produção / os trabalhos do dia ficaram cumpridos?"],["C","Custos","#1e9e5a","Houve desperdício, avaria cara ou paragem?"],["P","Pessoas","#6b4fbb","Faltas, problemas na equipa, formação?"]];
+let mesQ=HOJE.slice(0,7);
+const sqDoc=a=>doc("sqdcp_"+a).d||{};
+const sqDia=d=>sqDoc(d.slice(0,4))[d]||{};
+function renderSQ(){
+  const [y,m]=mesQ.split("-").map(Number), n=new Date(y,m,0).getDate(), primeiro=(new Date(y,m-1,1).getDay()+6)%7;
+  const dias=[...Array(n)].map((_,i)=>mesQ+"-"+pad(i+1)), fds=d=>[0,6].includes(new Date(d+"T12:00").getDay());
+  const cont=L=>{const g=dias.filter(d=>sqDia(d)[L]==="g").length,r=dias.filter(d=>sqDia(d)[L]==="r").length;return {g,r};};
+  $("kpis").innerHTML=LET.map(([L,nm])=>{const {g,r}=cont(L);return kpi(L+" · "+nm,g+r?p0(g/(g+r)):"—",`${g} dias verdes · ${r} vermelhos`,g+r?(r?(g/(g+r)>=.8?"warn":"bad"):"ok"):"");}).join("");
+  const nm=new Date(mesQ+"-15T12:00").toLocaleDateString("pt-PT",{month:"long",year:"numeric"});
+  $("lTit").innerHTML=`📋 Quadro diário SQDCP <span class="muted small">· ${nm}</span>`; $("bNovo").textContent="◀ ▶";
+  const hj=sqDia(HOJE);
+  $("lista").innerHTML=`<div class="tools noprint" style="margin-bottom:10px"><button class="btn sm sec" type="button" data-mq="-1">◀ Mês anterior</button><button class="btn sm sec" type="button" data-mq="0">Este mês</button><button class="btn sm sec" type="button" data-mq="1">Mês seguinte ▶</button></div>
+   ${isDono&&mesQ===HOJE.slice(0,7)?`<div class="card" style="margin-bottom:12px;background:#fafbfd"><h2 style="margin:0">🗣️ Reunião de hoje – ${dPT(HOJE)}</h2><div class="hoje">${LET.map(([L,nmL,c,q])=>`<div class="hl"><span class="L" style="background:${c}">${L}</span><span><b>${nmL}</b><span class="sub">${q}</span></span>
+     <span class="seg" data-l="${L}"><button type="button" class="g" aria-pressed="${hj[L]==="g"}" data-v="g">✓ OK</button><button type="button" class="r" aria-pressed="${hj[L]==="r"}" data-v="r">✗ Problema</button></span>
+     <input data-nota="${L}" placeholder="O que aconteceu / ação (se houver problema)" value="${esc((hj.n||{})[L]||"")}"></div>`).join("")}</div></div>`:""}
+   <div class="sq">${LET.map(([L,nmL,c])=>`<div class="sqc"><h3><span class="L" style="background:${c}">${L}</span>${nmL}</h3><div class="cal">${["S","T","Q","Q","S","S","D"].map(h=>`<span class="h">${h}</span>`).join("")}${"<span></span>".repeat(primeiro)}
+     ${dias.map(d=>{const v=sqDia(d)[L], nota=(sqDia(d).n||{})[L]||"";return `<button type="button" class="${v||""}${fds(d)&&!v?" x":""}${d===HOJE?" hj":""}" data-d="${d}" data-l="${L}" title="${dPT(d)}${nota?" – "+esc(nota):""}"${!isDono?" disabled":""}>${+d.slice(8)}</button>`;}).join("")}</div></div>`).join("")}</div>
+   <p class="muted small" style="margin:10px 0 0">Verde = dia sem problemas · vermelho = houve problema (passa o rato para ver a nota). ${isDono?"Clica num dia para mudar: vazio → verde → vermelho → vazio.":""}</p>`;
+  $("extra").innerHTML="";
+}
+async function sqSet(d,L,v,nota){ const a=d.slice(0,4), o={[L]:v||APAGAR()}; if(nota!==undefined) o.n={[L]:nota||APAGAR()}; await gravar("sqdcp_"+a,{d:{[d]:o}}); }
+$("lista").addEventListener("click",e=>{
+  if(TAB!=="sq") return; const b=e.target.closest("button"); if(!b) return;
+  if(b.dataset.mq!==undefined){ const k=+b.dataset.mq; if(!k) mesQ=HOJE.slice(0,7); else { const x=new Date(mesQ+"-15T12:00"); x.setMonth(x.getMonth()+k); mesQ=dLocal(x).slice(0,7); } renderSQ(); return; }
+  if(!isDono) return;
+  if(b.dataset.d){ const cur=sqDia(b.dataset.d)[b.dataset.l]||"", nx=cur===""?"g":cur==="g"?"r":""; let nota;
+    if(nx==="r"){ nota=prompt("O que aconteceu? (opcional)", (sqDia(b.dataset.d).n||{})[b.dataset.l]||""); if(nota===null) return; }
+    if(nx==="") nota=""; sqSet(b.dataset.d,b.dataset.l,nx,nota); return; }
+  if(b.dataset.v){ const L=b.parentElement.dataset.l, cur=sqDia(HOJE)[L]; sqSet(HOJE,L,cur===b.dataset.v?"":b.dataset.v); }
+});
+$("lista").addEventListener("change",e=>{ if(TAB==="sq"&&e.target.dataset.nota) sqSet(HOJE,e.target.dataset.nota,sqDia(HOJE)[e.target.dataset.nota]||"r",e.target.value.trim()); });
+function imprimirSQ(){
+  const [y,m]=mesQ.split("-").map(Number), n=new Date(y,m,0).getDate(), dias=[...Array(n)].map((_,i)=>mesQ+"-"+pad(i+1));
+  const nm=new Date(mesQ+"-15T12:00").toLocaleDateString("pt-PT",{month:"long",year:"numeric"}), fds=d=>[0,6].includes(new Date(d+"T12:00").getDay());
+  const notas=dias.flatMap(d=>Object.entries(sqDia(d).n||{}).map(([L,t])=>({d,L,t}))).filter(x=>x.t);
+  imprimir("📋 Quadro diário SQDCP",nm.charAt(0).toUpperCase()+nm.slice(1),`<table class="g"><thead><tr><th></th>${dias.map(d=>`<th style="text-align:center;padding:2px;${fds(d)?"background:#eee":""}">${+d.slice(8)}</th>`).join("")}<th>Verdes</th></tr></thead><tbody>
+    ${LET.map(([L,nmL,c])=>`<tr><td style="white-space:nowrap"><b style="color:${c}">${L}</b> ${nmL}</td>${dias.map(d=>{const v=sqDia(d)[L];return `<td style="padding:0;height:22px;background:${v==="g"?"#1e9e5a":v==="r"?"#d64545":fds(d)?"#eee":"#fff"}"></td>`;}).join("")}<td class="n">${dias.filter(d=>sqDia(d)[L]==="g").length}/${dias.filter(d=>sqDia(d)[L]).length}</td></tr>`).join("")}</tbody></table>
+    <h2>Problemas e ações</h2><table class="g"><thead><tr><th>Dia</th><th></th><th>O que aconteceu / ação</th><th>Responsável</th><th>Fechado</th></tr></thead><tbody>
+    ${notas.map(x=>`<tr><td>${dPT(x.d)}</td><td><b>${x.L}</b></td><td>${esc(x.t)}</td><td></td><td></td></tr>`).join("")}${[...Array(Math.max(3,8-notas.length))].map(()=>"<tr><td>&nbsp;</td><td></td><td></td><td></td><td></td></tr>").join("")}</tbody></table>`,true);
+}
+
+/* ================= Separadores ================= */
+const TABS=[["cal","📏 Calibração"],["gab","🧰 Gabaritos"],["kai","💡 Ideias de melhoria"],["smed","⏱️ Setups (SMED)"],["opl","📘 Instruções / OPL"],["sq","📋 Quadro diário"]];
+const SUBT={cal:MOD.cal.sub,gab:MOD.gab.sub,kai:MOD.kai.sub,opl:MOD.opl.sub,smed:"Reduzir o tempo de mudança de série: separar o que se pode fazer com a máquina a trabalhar",sq:"Reunião diária de 5 minutos: Segurança, Qualidade, Entregas, Custos e Pessoas"};
+let TAB="cal";
+$("tabs").innerHTML=TABS.map(([k,t])=>`<button class="tab" data-tab="${k}" aria-selected="false">${t}<span class="bdg" id="b-${k}" hidden></span></button>`).join("");
+function showTab(k){ TAB=k; document.querySelectorAll(".tab").forEach(b=>b.setAttribute("aria-selected",String(b.dataset.tab===k)));
+  $("titulo").textContent=TABS.find(t=>t[0]===k)[1]; $("subt").textContent=SUBT[k];
+  $("filtros").hidden=!MOD[k]; if(location.hash!=="#"+k) history.replaceState(null,"","#"+k); render(); }
+document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
+window.addEventListener("hashchange",()=>{const h=location.hash.slice(1);if(TABS.some(t=>t[0]===h)&&h!==TAB)showTab(h);});
+$("q").addEventListener("input",()=>render()); $("fEst").addEventListener("change",()=>render());
+$("bNovo").onclick=()=>{ if(MOD[TAB]) abrir(TAB,null); else if(TAB==="smed") smedForm(null); };
+$("bImp").onclick=()=>{ if(MOD[TAB]) imprimirLista(TAB); else if(TAB==="smed"){ const S=smeds();
+    imprimir("⏱️ Setups (SMED)","Resumo dos estudos",`<table><thead><tr><th>Data</th><th>Máquina</th><th>Mudança</th><th class="n">Antes</th><th class="n">Depois</th><th class="n">Redução</th><th class="n">Horas/ano</th></tr></thead><tbody>${S.map(x=>{const a=minAntes(x),d=minDepois(x);return `<tr><td>${dPT(x.d)}</td><td>${esc(nomeMaq(x.maq))}</td><td>${esc(x.desc||"")}</td><td class="n">${nf.format(a)} min</td><td class="n">${nf.format(d)} min</td><td class="n">${p0(a?(a-d)/a:null)}</td><td class="n">${nf.format(Math.round(horasAno(x)))} h</td></tr>`;}).join("")}</tbody></table>`,true); }
+  else imprimirSQ(); };
+document.addEventListener("click",e=>{ if(TAB!=="smed") return; const pr=e.target.closest("[data-pr]"); if(pr){ imprimirSMED(pr.dataset.pr); return; } const tr=e.target.closest("tr[data-smed]"); if(tr&&$("lista").contains(tr)) smedForm(tr.dataset.smed); });
+
+function render(){
+  $("sync").textContent=carregou.size>=3?"Atualizado em tempo real":"A carregar dados…";
+  if(carregou.size<3) return;
+  document.querySelectorAll(".dono").forEach(x=>x.hidden=!isDono);
+  $("bNovo").hidden=!isDono||TAB==="sq";
+  for(const k of ["cal","gab","kai","opl"]){ const n=MOD[k].badge(lista(k)); $("b-"+k).textContent=n; $("b-"+k).hidden=!n; }
+  if(MOD[TAB]) renderLista(TAB); else if(TAB==="smed") renderSMED(); else renderSQ();
+}
+
+if(!window.firebase){$("sync").textContent="Sem ligação ao Firebase. Verifica a internet.";return;}
+if(!firebase.apps.length)firebase.initializeApp(FIREBASE_CONFIG);
+const auth=firebase.auth(); db=firebase.firestore();
+try{const m=localStorage.getItem("efaflu_email");if(m)$("lEmail").value=m;}catch(e){}
+$("fLogin").addEventListener("submit",async e=>{
+  e.preventDefault();$("lErr").textContent="";$("lBtn").disabled=true;
+  const em=$("lEmail").value.trim().toLowerCase();
+  try{await auth.signInWithEmailAndPassword(em,$("lPass").value);try{localStorage.setItem("efaflu_email",em)}catch(x){}$("lPass").value="";}
+  catch(err){const c=err&&err.code||"";$("lErr").textContent=/wrong-password|invalid-credential|user-not-found|invalid-login/.test(c)?"Email ou palavra-passe errados.":c.includes("too-many")?"Demasiadas tentativas. Espera uns minutos.":c.includes("network")?"Sem internet. Verifica a ligação.":"Não foi possível entrar ("+c+").";}
+  $("lBtn").disabled=false;
+});
+$("lForgot").onclick=async()=>{const em=$("lEmail").value.trim();if(!em){$("lErr").textContent="Escreve primeiro o teu email.";return;}
+  try{await auth.sendPasswordResetEmail(em);$("lErr").textContent="Enviámos um email para criares nova palavra-passe.";}catch(err){$("lErr").textContent="Não foi possível enviar o email.";}};
+let unsubs=[];
+auth.onAuthStateChanged(async u=>{
+  unsubs.forEach(f=>f());unsubs=[];
+  if(!u||u.isAnonymous){$("app").hidden=true;$("login").hidden=false;$("sync").textContent="Sessão terminada";return;}
+  const email=(u.email||"").toLowerCase(); meuEmail=email;
+  if(ARMAZEM.includes(email)){location.replace("stock.html#leitura");return;}
+  isDono = email===DONO;
+  if(!isDono){
+    try{const a=await db.collection("assid_config").doc("acessos").get();const ac=a.exists?a.data():{};
+      if(ac.colaboradores&&ac.colaboradores[email]){location.replace("assiduidade.html#eu");return;}}catch(e){}
+  }
+  $("login").hidden=true;$("app").hidden=false;
+  const h=location.hash.slice(1); showTab(TABS.some(t=>t[0]===h)?h:"cal");
+  const ouvir=(col,key)=>unsubs.push(db.collection(col).onSnapshot(s=>{D[key]=s.docs.map(d=>({id:d.id,...d.data()}));carregou.add(key);render();},e=>{carregou.add(key);console.warn(col,e.code);render();}));
+  ouvir("assid_colaboradores","colabs");ouvir("assid_maquinas","maquinas");ouvir("assid_config","cfg");
+});
+})();
+if(location.protocol==="https:"&&"serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+</script>
+<script src="menu.js"></script>
+</body>
+</html>
