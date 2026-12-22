@@ -457,7 +457,7 @@ function renderLista(k){
   const R=filtrada(k);
   $("lista").innerHTML=!L.length?`<p class="vazio">Ainda não há registos.${isDono?" Carrega em <b>"+M.novo+"</b>.":""}</p>`:!R.length?'<p class="vazio">Nada encontrado com estes filtros.</p>'
     :`<table class="t"><thead><tr>${M.cols.map(c=>`<th>${c}</th>`).join("")}<th></th></tr></thead><tbody>${R.map(({x,e})=>`<tr class="ck" data-id="${x.id}">${M.linha(x,e).map(c=>`<td>${c}</td>`).join("")}
-      <td class="n noprint" style="white-space:nowrap">${M.acoes?M.acoes(x):""}<button class="ic" data-ficha="${x.id}" title="Imprimir ficha">🖨️</button></td></tr>`).join("")}</tbody></table>`;
+      <td class="n noprint" style="white-space:nowrap">${M.acoes?M.acoes(x):""}<button class="ic" data-ficha="${x.id}" title="Imprimir ficha">🖨️</button>${isDono?`<button class="ic" data-ed="${x.id}" title="Editar">✏️</button><button class="ic" data-apg="${x.id}" title="Apagar">🗑️</button>`:""}</td></tr>`).join("")}</tbody></table>`;
   // extras por módulo (folha em branco nas ideias)
   $("extra").innerHTML=M.folhaBranco?`<section class="card noprint"><div class="card-h"><h2>📝 Folha para a equipa preencher</h2><button class="btn sm sec" type="button" id="bBranco">🖨️ Imprimir folhas em branco</button></div><p class="muted small" style="margin:0">Deixa umas folhas junto ao quadro: quem tiver uma ideia preenche à mão e entrega-te. Depois registas aqui.</p></section>`:"";
   if($("bBranco")) $("bBranco").onclick=()=>imprimir("💡 Ideia de melhoria","Folha para preencher",M.folhaBranco(),false,["Recebido por (Team Leader)","Data"]);
@@ -474,6 +474,9 @@ function imprimirLista(k){
 $("lista").addEventListener("click",async e=>{
   const b=e.target.closest("button");
   if(b&&b.dataset.ficha){ imprimirFicha(TAB,b.dataset.ficha); return; }
+  if(b&&b.dataset.ed){ abrir(TAB,b.dataset.ed); return; }
+  if(b&&b.dataset.apg){ const M=MOD[TAB], x=lista(TAB).find(y=>y.id===b.dataset.apg);
+    if(x&&confirm("Apagar \""+(x.codigo||x.titulo||x.nome||"este registo")+"\"?")&&await gravar(M.doc,{[M.key]:{[x.id]:APAGAR()}})&&TAB==="opl") gravar("opl_img_"+x.id,{img:APAGAR()}); return; }
   if(b&&b.dataset.calib){ calibrar(b.dataset.calib); return; }
   if(b&&b.dataset.verif){ if(confirm("Registar que o gabarito foi verificado hoje e está bom?")) gravar("gab",{g:{[b.dataset.verif]:{ultima:HOJE,estado:"Bom"}}}); return; }
   const tr=e.target.closest("tr[data-id]"); if(tr&&!b) abrir(TAB,tr.dataset.id);
@@ -514,7 +517,7 @@ function renderSMED(){
     kpi("Setup médio depois",mD==null?"—":nf.format(mD)+" min",mA?"menos "+p0(1-mD/mA):"","ok"),kpi("Horas ganhas por ano",nf.format(Math.round(ha)),"máquina a produzir em vez de parada","ok")].join("");
   $("lTit").textContent="⏱️ Setups (SMED)"; $("bNovo").textContent="➕ Novo estudo de setup";
   $("lista").innerHTML=S.length?`<table class="t"><thead><tr><th>Data</th><th>Máquina</th><th>Mudança</th><th class="n">Antes</th><th class="n">Depois</th><th class="n">Ganho</th><th class="n">Horas/ano</th><th></th></tr></thead><tbody>${S.map(x=>{const a=minAntes(x),d=minDepois(x);
-    return `<tr class="ck" data-smed="${x.id}"><td>${dPT(x.d)}</td><td>${esc(nomeMaq(x.maq))}</td><td>${esc(x.desc||"")}</td><td class="n">${nf.format(a)} min</td><td class="n">${nf.format(d)} min</td><td class="n">${st(a&&(a-d)/a>=.3?"ok":"warn",p0(a?(a-d)/a:null))}</td><td class="n">${nf.format(Math.round(horasAno(x)))} h</td><td class="n"><button class="ic" data-pr="${x.id}" title="Imprimir estudo">🖨️</button></td></tr>`;}).join("")}</tbody></table>`
+    return `<tr class="ck" data-smed="${x.id}"><td>${dPT(x.d)}</td><td>${esc(nomeMaq(x.maq))}</td><td>${esc(x.desc||"")}</td><td class="n">${nf.format(a)} min</td><td class="n">${nf.format(d)} min</td><td class="n">${st(a&&(a-d)/a>=.3?"ok":"warn",p0(a?(a-d)/a:null))}</td><td class="n">${nf.format(Math.round(horasAno(x)))} h</td><td class="n"><button class="ic" data-pr="${x.id}" title="Imprimir estudo">🖨️</button>${isDono?`<button class="ic" data-sed="${x.id}" title="Editar">✏️</button><button class="ic" data-sapg="${x.id}" title="Apagar">🗑️</button>`:""}</td></tr>`;}).join("")}</tbody></table>`
     :`<p class="vazio">Ainda não há estudos.${isDono?" Carrega em <b>➕ Novo estudo de setup</b>.":""}</p>`;
   $("extra").innerHTML=`<section class="card"><div class="card-h"><h2>Como fazer um estudo SMED</h2><button class="btn sm sec" type="button" id="bSmedBranco">🖨️ Folha de cronometragem em branco</button></div>
     <ol class="muted" style="margin:0;padding-left:20px;line-height:1.7;font-size:14px"><li>Filma ou cronometra uma mudança de série completa e anota cada tarefa e quanto tempo levou.</li>
@@ -627,7 +630,9 @@ $("bNovo").onclick=()=>{ if(MOD[TAB]) abrir(TAB,null); else if(TAB==="smed") sme
 $("bImp").onclick=()=>{ if(MOD[TAB]) imprimirLista(TAB); else if(TAB==="smed"){ const S=smeds();
     imprimir("⏱️ Setups (SMED)","Resumo dos estudos",`<table><thead><tr><th>Data</th><th>Máquina</th><th>Mudança</th><th class="n">Antes</th><th class="n">Depois</th><th class="n">Redução</th><th class="n">Horas/ano</th></tr></thead><tbody>${S.map(x=>{const a=minAntes(x),d=minDepois(x);return `<tr><td>${dPT(x.d)}</td><td>${esc(nomeMaq(x.maq))}</td><td>${esc(x.desc||"")}</td><td class="n">${nf.format(a)} min</td><td class="n">${nf.format(d)} min</td><td class="n">${p0(a?(a-d)/a:null)}</td><td class="n">${nf.format(Math.round(horasAno(x)))} h</td></tr>`;}).join("")}</tbody></table>`,true); }
   else imprimirSQ(); };
-document.addEventListener("click",e=>{ if(TAB!=="smed") return; const pr=e.target.closest("[data-pr]"); if(pr){ imprimirSMED(pr.dataset.pr); return; } const tr=e.target.closest("tr[data-smed]"); if(tr&&$("lista").contains(tr)) smedForm(tr.dataset.smed); });
+document.addEventListener("click",e=>{ if(TAB!=="smed") return; const pr=e.target.closest("[data-pr]"); if(pr){ imprimirSMED(pr.dataset.pr); return; }
+  const se=e.target.closest("[data-sed]"); if(se){ smedForm(se.dataset.sed); return; }
+  const sa=e.target.closest("[data-sapg]"); if(sa){ if(confirm("Apagar este estudo de setup?")) gravar("smed",{s:{[sa.dataset.sapg]:APAGAR()}}); return; } const tr=e.target.closest("tr[data-smed]"); if(tr&&$("lista").contains(tr)) smedForm(tr.dataset.smed); });
 
 function render(){
   $("sync").textContent=carregou.size>=3?"Atualizado em tempo real":"A carregar dados…";
