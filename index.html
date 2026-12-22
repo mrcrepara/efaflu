@@ -157,7 +157,7 @@
     </section>
 
     <section class="card mod">
-      <div class="card-h"><h2>⚙️ Melhorias CNC</h2><a href="cnc-custos.html">Abrir →</a></div>
+      <div class="card-h"><h2>🧮 Melhorias CNC</h2><a href="cnc-custos.html">Abrir →</a></div>
       <div><span class="big" id="cnc-ano">—</span> <span class="muted small">poupança por ano prevista</span></div>
       <div class="row"><span>Melhorias registadas</span><b id="cnc-n">—</b></div>
       <div class="row"><span>Validadas</span><b id="cnc-val">—</b></div>
@@ -179,6 +179,24 @@
       <div class="row"><span>Máquinas ativas</span><b id="mq-n">—</b></div>
       <div class="row"><span>Avarias em aberto</span><b id="mq-av">—</b></div>
       <div class="row"><span>Horas de utilização este mês</span><b id="mq-h">—</b></div>
+    </section>
+
+    <section class="card mod">
+      <div class="card-h"><h2>🛠️ Manutenção e segurança</h2><a href="manutencao.html#tpm">Abrir →</a></div>
+      <div class="row"><span>Tarefas de manutenção em atraso</span><b id="mt-atr">—</b></div>
+      <div class="row"><span>Tarefas para fazer hoje</span><b id="mt-hj">—</b></div>
+      <div class="row"><span>Média 5S (última auditoria de cada zona)</span><b id="mt-5s">—</b></div>
+      <div class="row"><span>Dias sem acidentes</span><b id="mt-dsa">—</b></div>
+      <div class="row"><span>Ações de segurança por fechar</span><b id="mt-seg">—</b></div>
+    </section>
+
+    <section class="card mod">
+      <div class="card-h"><h2>📏 Qualidade e melhoria</h2><a href="melhoria.html#cal">Abrir →</a></div>
+      <div class="row"><span>Calibrações vencidas</span><b id="ql-cv">—</b></div>
+      <div class="row"><span>Calibrações a vencer (30 dias)</span><b id="ql-cw">—</b></div>
+      <div class="row"><span>Gabaritos a reparar / verificar</span><b id="ql-gb">—</b></div>
+      <div class="row"><span>Ideias de melhoria em curso</span><b id="ql-kai">—</b></div>
+      <div class="row"><span>Ganho anual das ideias feitas</span><b id="ql-gan">—</b></div>
     </section>
   </div>
 </main>
@@ -365,6 +383,41 @@ function render(){
   const nAtr=D.afiar.filter(x=>x.estado==="enviado"&&x.previsto&&x.previsto<HOJE).length;
   $("pd-atr").textContent=nf.format(nAtr);$("pd-atr").style.color=nAtr?"var(--bad)":"";
 
+  // ---------- Manutenção, segurança e qualidade (dados de assid_config) ----------
+  const cf=id=>D.cfg.find(x=>x.id===id)||{};
+  const somaD=(d,k)=>{const x=new Date(d+"T12:00");x.setDate(x.getDate()+k);return dLocal(x);};
+  const util=ds=>{const w=new Date(ds+"T12:00").getDay();return w>0&&w<6&&!feriados(+ds.slice(0,4))[ds];};
+  const nomeMq=id=>{const m=D.maquinas.find(x=>x.id===id);return m?(m.codigo||m.nome):"(máquina)";};
+  const TAR=Object.entries(cf("tpm").tar||{}).map(([id,t])=>({id,...t})).filter(t=>t&&t.tarefa);
+  const TREG=D.cfg.filter(x=>x.id.startsWith("tpm_reg_")).flatMap(x=>Object.values(x.r||{})).filter(r=>r&&r.t&&r.d);
+  const tpm=TAR.map(t=>{const rs=TREG.filter(r=>r.t===t.id),ult=rs.reduce((m,r)=>r.d>m?r.d:m,""),f=+t.freq||7;
+    let prox=ult?somaD(ult,f):(f>=30?somaD(t.desde||HOJE,30):(t.desde||HOJE));if(f===1){let n=0;while(!util(prox)&&n++<10)prox=somaD(prox,1);}
+    const at=-diasAte(prox),feito=rs.some(r=>r.d===HOJE);return {t,est:feito?"feito":at>0?"atraso":at===0?"hoje":"ok"};});
+  const tAtr=tpm.filter(x=>x.est==="atraso"), tHj=tpm.filter(x=>x.est==="hoje");
+  $("mt-atr").textContent=TAR.length?nf.format(tAtr.length):"—";$("mt-atr").style.color=tAtr.length?"var(--bad)":"";
+  $("mt-hj").textContent=TAR.length?nf.format(tHj.length):"—";
+  const AUD=Object.values(cf("s5").aud||{}).filter(a=>a&&a.d&&Array.isArray(a.n)),ultZ={};
+  AUD.forEach(a=>{if(!ultZ[a.zona]||a.d>ultZ[a.zona].d)ultZ[a.zona]=a;});
+  const notas=Object.values(ultZ).map(a=>{const f=a.n.filter(v=>v!=null);return f.length?f.reduce((x,v)=>x+v,0)/(f.length*4):null;}).filter(v=>v!=null);
+  const m5=notas.length?notas.reduce((x,v)=>x+v,0)/notas.length:null;
+  $("mt-5s").textContent=pct(m5);$("mt-5s").style.color=m5==null?"":m5>=.8?"var(--ok)":m5>=.6?"var(--warn)":"var(--bad)";
+  const OC=Object.values(cf("seg").oc||{}).filter(o=>o&&o.d);
+  const ultA=[...OC.filter(o=>o.tipo==="acs"||o.tipo==="acb").map(o=>o.d),cf("geral").ultimoAcidente].filter(Boolean).sort().pop();
+  $("mt-dsa").textContent=ultA?nf.format(Math.max(0,-diasAte(ultA))):"—";
+  const segAb=OC.filter(o=>o.estado!=="fechada"&&o.acao), segAtr=segAb.filter(o=>o.prazo&&o.prazo<HOJE);
+  $("mt-seg").textContent=nf.format(segAb.length)+(segAtr.length?" ("+nf.format(segAtr.length)+" em atraso)":"");$("mt-seg").style.color=segAtr.length?"var(--bad)":"";
+  const CAL=Object.values(cf("cal").it||{}).filter(x=>x&&x.codigo&&x.estado!=="Fora de serviço"&&x.estado!=="Em calibração");
+  const calV=CAL.filter(x=>!x.ultima||diasAte(maisMeses(x.ultima,+x.meses||12))<0), calW=CAL.filter(x=>x.ultima&&diasAte(maisMeses(x.ultima,+x.meses||12))>=0&&diasAte(maisMeses(x.ultima,+x.meses||12))<=30);
+  $("ql-cv").textContent=nf.format(calV.length);$("ql-cv").style.color=calV.length?"var(--bad)":"";
+  $("ql-cw").textContent=nf.format(calW.length);$("ql-cw").style.color=calW.length?"var(--warn)":"";
+  const GAB=Object.values(cf("gab").g||{}).filter(x=>x&&x.codigo);
+  const gabM=GAB.filter(x=>x.estado==="A reparar"||(x.estado!=="Fora de uso"&&x.meses&&x.ultima&&diasAte(maisMeses(x.ultima,+x.meses))<0));
+  $("ql-gb").textContent=nf.format(gabM.length);$("ql-gb").style.color=gabM.length?"var(--bad)":"";
+  const KAI=Object.values(cf("kai").i||{}).filter(x=>x&&x.titulo);
+  const kAb=KAI.filter(x=>["Nova","Em análise","Aprovada","Em curso"].includes(x.estado||"Nova")), kAtr=kAb.filter(x=>["Aprovada","Em curso"].includes(x.estado)&&x.prazo&&x.prazo<HOJE);
+  $("ql-kai").textContent=nf.format(kAb.length)+(kAtr.length?" ("+nf.format(kAtr.length)+" atrasada"+(kAtr.length>1?"s":"")+")":"");
+  $("ql-gan").textContent=eur0.format(KAI.filter(x=>x.estado==="Feita").reduce((a,x)=>a+(Number(x.ganho)||0),0));
+
   // ---------- Hoje ----------
   {
     const fds=[0,6].includes(new Date().getDay()), fer=feriados(new Date().getFullYear())[HOJE];
@@ -391,6 +444,7 @@ function render(){
     if(parciais.length)item("🕐","Saídas / faltas parciais",parciais.map(r=>nome(r.colId).split(" ")[0]+" "+hm(r.horas)).join(" · "),"assiduidade.html#hist");
     avAbL.slice().sort((a,b)=>(a.data||"").localeCompare(b.data||"")).slice(0,5).forEach(a=>{const d=a.data?-diasAte(a.data):0;
       item("🔧",nomeMaq(a.maqId),(a.descricao||"Avaria")+" · "+(d<=0?"desde hoje":"há "+d+" dia"+(d>1?"s":"")),"assiduidade.html#maq");});
+    if(tHj.length||tAtr.length)item("🛠️","Manutenção preventiva",(tHj.length?nf.format(tHj.length)+" para hoje":"")+(tHj.length&&tAtr.length?" · ":"")+(tAtr.length?nf.format(tAtr.length)+" em atraso":"")+" · "+[...tAtr,...tHj].slice(0,4).map(x=>nomeMq(x.t.maqId)+": "+x.t.tarefa).join("; "),"manutencao.html#tpm");
     if(rutL.length)item("📦","Em rutura",rutL.slice(0,5).map(a=>a.descricao||a.ref).join(" · ")+(rutL.length>5?" · +"+(rutL.length-5):""),"stock.html#encomendar");
     const amanha=new Date();amanha.setDate(amanha.getDate()+1);const dA=dLocal(amanha);
     const ausAm=ativos.filter(c=>ausenteDia(c,dA)&&!ausenteDia(c,HOJE));
@@ -415,6 +469,12 @@ function render(){
   const afAtr=D.afiar.filter(x=>x.estado==="enviado"&&x.previsto&&x.previsto<HOJE);
   if(afAtr.length)A.push(["bad",afAtr.length,"Afiações com atraso",afAtr.slice(0,2).map(x=>(x.ferramenta||"")+" · "+(x.empresa||"")).join("; "),"pedidos.html#afiar"]);
   if(rut)A.push(["bad",rut,"Artigos de stock em rutura","Repor mínimos custa cerca de "+eur0.format(rep),"stock.html#encomendar"]);
+  if(tAtr.length)A.push(["bad",tAtr.length,"Manutenção preventiva em atraso",tAtr.slice(0,3).map(x=>nomeMq(x.t.maqId)+" · "+x.t.tarefa).join("; ")+(tAtr.length>3?"…":""),"manutencao.html#tpm"]);
+  if(segAtr.length)A.push(["bad",segAtr.length,"Ações de segurança fora do prazo",segAtr.slice(0,2).map(o=>o.acao).join("; "),"manutencao.html#seg"]);
+  if(calV.length)A.push(["bad",calV.length,"Instrumentos com calibração vencida",calV.slice(0,4).map(x=>x.codigo).join(", ")+(calV.length>4?"…":""),"melhoria.html#cal"]);
+  if(calW.length)A.push(["warn",calW.length,"Calibrações a vencer em 30 dias",calW.slice(0,4).map(x=>x.codigo).join(", "),"melhoria.html#cal"]);
+  if(gabM.length)A.push(["warn",gabM.length,"Gabaritos a reparar ou por verificar",gabM.slice(0,4).map(x=>x.codigo).join(", "),"melhoria.html#gab"]);
+  if(kAtr.length)A.push(["warn",kAtr.length,"Ideias de melhoria atrasadas",kAtr.slice(0,2).map(x=>x.titulo).join("; "),"melhoria.html#kai"]);
   if(fi)A.push(["info",fi,"Faltas injustificadas este mês","Ver no resumo da assiduidade","assiduidade.html#dash"]);
   const box=$("alerts");box.replaceChildren();
   if(!A.length)box.append(el("div","allgood","✅ Está tudo em dia. Nada precisa de atenção agora."));

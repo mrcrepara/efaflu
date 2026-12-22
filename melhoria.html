@@ -246,13 +246,13 @@ const kpi=(k,v,s,cls)=>`<div class="kpi ${cls||""}"><span class="k">${k}</span><
 const st=(cls,t)=>`<span class="st ${cls}">${t}</span>`;
 
 /* ---------------- Impressão (todas as listas e fichas) ---------------- */
-let LOGO=""; try{ const im=document.querySelector(".login img, .efa-side img, img[src*='icon']"); if(im) LOGO=im.src; }catch(e){}
+let LOGO=""; try{ LOGO=new URL("logo-efaflu.png",location.href).href; }catch(e){}
 function imprimir(titulo, sub, corpo, deitado, assinaturas){
   const agora=new Date();
   const html=`<!DOCTYPE html><html lang="pt-PT"><head><meta charset="UTF-8"><title>${esc(titulo)}</title><style>
     @page{size:A4 ${deitado?"landscape":"portrait"};margin:11mm}
     body{font:11px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;color:#1d2433;margin:0}
-    header{display:flex;gap:12px;align-items:center;border-bottom:3px solid #b82d36;padding-bottom:7px;margin-bottom:10px}header img{height:30px}
+    header{display:flex;gap:12px;align-items:center;border-bottom:3px solid #b82d36;padding-bottom:7px;margin-bottom:10px}header img{height:38px}
     h1{font-size:16px;margin:0}h2{font-size:12.5px;margin:14px 0 5px}.sub{color:#6b7385}
     table{width:100%;border-collapse:collapse}th,td{border-bottom:1px solid #dde1e8;padding:4px 5px;text-align:left;vertical-align:top}
     th{font-size:9px;color:#6b7385;border-bottom:2px solid #bbb;text-transform:uppercase;letter-spacing:.04em}
@@ -271,7 +271,7 @@ function imprimir(titulo, sub, corpo, deitado, assinaturas){
   ${corpo}
   ${assinaturas===false?"":`<div class="ass">${(assinaturas||["Team Leader","Visto da chefia","Data"]).map(a=>`<div>${esc(a)}</div>`).join("")}</div>`}
   <footer>Impresso a ${dPT(dLocal(agora))} às ${pad(agora.getHours())}:${pad(agora.getMinutes())}</footer>
-  <script>setTimeout(()=>print(),350)<\/script></body></html>`;
+  <script>let f=0;const go=()=>{if(!f){f=1;setTimeout(()=>print(),150)}};addEventListener("load",go);setTimeout(go,2500)<\/script></body></html>`;
   const w=window.open("","_blank"); if(!w){alert("O browser bloqueou a janela de impressão. Permite pop-ups para esta página.");return;}
   w.document.open(); w.document.write(html); w.document.close();
 }

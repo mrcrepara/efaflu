@@ -334,13 +334,13 @@ const APAGAR=()=>firebase.firestore.FieldValue.delete();
 const kpi=(k,v,s,cls)=>`<div class="kpi ${cls||""}"><span class="k">${k}</span><span class="v">${v}</span><span class="s">${s||""}</span></div>`;
 
 /* ---------------- Impressão (todas as listas e fichas) ---------------- */
-let LOGO=""; try{ const im=document.querySelector(".login img, .efa-side img, img[src*='icon']"); if(im) LOGO=im.src; }catch(e){}
+let LOGO=""; try{ LOGO=new URL("logo-efaflu.png",location.href).href; }catch(e){}
 function imprimir(titulo, sub, corpo, deitado, assinaturas){
   const agora=new Date();
   const html=`<!DOCTYPE html><html lang="pt-PT"><head><meta charset="UTF-8"><title>${esc(titulo)}</title><style>
     @page{size:A4 ${deitado?"landscape":"portrait"};margin:11mm}
     body{font:11px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;color:#1d2433;margin:0}
-    header{display:flex;gap:12px;align-items:center;border-bottom:3px solid #b82d36;padding-bottom:7px;margin-bottom:10px}header img{height:30px}
+    header{display:flex;gap:12px;align-items:center;border-bottom:3px solid #b82d36;padding-bottom:7px;margin-bottom:10px}header img{height:38px}
     h1{font-size:16px;margin:0}h2{font-size:12.5px;margin:14px 0 5px}.sub{color:#6b7385}
     table{width:100%;border-collapse:collapse}th,td{border-bottom:1px solid #dde1e8;padding:4px 5px;text-align:left;vertical-align:top}
     th{font-size:9px;color:#6b7385;border-bottom:2px solid #bbb;text-transform:uppercase;letter-spacing:.04em}
@@ -359,7 +359,7 @@ function imprimir(titulo, sub, corpo, deitado, assinaturas){
   ${corpo}
   ${assinaturas===false?"":`<div class="ass">${(assinaturas||["Team Leader","Visto da chefia","Data"]).map(a=>`<div>${esc(a)}</div>`).join("")}</div>`}
   <footer>Impresso a ${dPT(dLocal(agora))} às ${pad(agora.getHours())}:${pad(agora.getMinutes())}</footer>
-  <script>setTimeout(()=>print(),350)<\/script></body></html>`;
+  <script>let f=0;const go=()=>{if(!f){f=1;setTimeout(()=>print(),150)}};addEventListener("load",go);setTimeout(go,2500)<\/script></body></html>`;
   const w=window.open("","_blank"); if(!w){alert("O browser bloqueou a janela de impressão. Permite pop-ups para esta página.");return;}
   w.document.open(); w.document.write(html); w.document.close();
 }
@@ -491,12 +491,12 @@ $("tpmFolha").onclick=()=>{
     td.t{text-align:left;padding:3px 5px;white-space:nowrap}th.f,td.f{width:22px}.x{background:#ddd}
     .ass{display:flex;gap:30px;margin-top:14px}.ass div{flex:1;border-top:1px solid #999;padding-top:3px;color:#666}
     *{-webkit-print-color-adjust:exact;print-color-adjust:exact}</style></head><body>
-    <h1>🛠️ Manutenção preventiva – ${esc(nomeMaq(maqId))}</h1><div class="sub">${esc(mesN.charAt(0).toUpperCase()+mesN.slice(1))} · Parque de Máquinas EFAFLU · marca ✓ quando fizeres, ✗ se houver problema (e avisa o Team Leader)</div>
+    <div style="display:flex;align-items:center;gap:12px;border-bottom:3px solid #b82d36;padding-bottom:5px;margin-bottom:6px">${LOGO?`<img src="${LOGO}" style="height:34px">`:""}<h1>🛠️ Manutenção preventiva – ${esc(nomeMaq(maqId))}</h1></div><div class="sub">${esc(mesN.charAt(0).toUpperCase()+mesN.slice(1))} · Parque de Máquinas EFAFLU · marca ✓ quando fizeres, ✗ se houver problema (e avisa o Team Leader)</div>
     <table><thead><tr><th style="text-align:left">Tarefa</th><th>Freq.</th>${dias.map(d=>`<th class="f${util(d)?"":" x"}">${+d.slice(8)}</th>`).join("")}</tr></thead><tbody>
     ${T.map(t=>`<tr><td class="t">${esc(t.tarefa)}</td><td>${FREQ[t.freq]||""}</td>${dias.map(d=>`<td class="f${(+t.freq===1&&!util(d))?" x":""}"></td>`).join("")}</tr>`).join("")}
     <tr><td class="t"><b>Rubrica do operador</b></td><td></td>${dias.map(d=>`<td class="f${util(d)?"":" x"}"></td>`).join("")}</tr></tbody></table>
     <div class="ass"><div>Team Leader</div><div>Observações</div></div>
-    <script>setTimeout(()=>print(),300)<\/script></body></html>`;
+    <script>let f=0;const go=()=>{if(!f){f=1;setTimeout(()=>print(),150)}};addEventListener("load",go);setTimeout(go,2500)<\/script></body></html>`;
   const w=window.open("","_blank"); if(!w){alert("O browser bloqueou a janela. Permite pop-ups para esta página.");return;}
   w.document.open(); w.document.write(html); w.document.close();
 };
